@@ -1,11 +1,6 @@
-const APP_NAME: &str = "ATLAS";
-const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-
 fn main() {
-    println!("================================");
-    println!("  {} v{}", APP_NAME, APP_VERSION);
-    println!("  Veterinary Management System");
-    println!("================================");
-
-    println!("System initialization successful.");
+    if let Err(err) = atlas::run() {
+        eprintln!("ATLAS no pudo iniciarse: {err}");
+        std::process::exit(1);
+    }
 }
