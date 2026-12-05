@@ -12,6 +12,7 @@ pub struct AppConfig {
     pub server: ServerSection,
     pub database: DatabaseSection,
 }
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct AppSection {
@@ -92,6 +93,7 @@ impl std::fmt::Display for ConfigError {
 }
 
 impl std::error::Error for ConfigError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
