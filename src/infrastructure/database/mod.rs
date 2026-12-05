@@ -1,13 +1,14 @@
-use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use std::str::FromStr;
+
 pub async fn init_db(db_path: &str) -> Result<SqlitePool, sqlx::Error> {
     let connection_string = format!("sqlite://{}?mode=rwc", db_path);
+
+    let options = SqliteConnectOptions::from_str(&connection_string)?.foreign_keys(true); // <-- Aquí se activa
+
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(&connection_string)
-        .await?;
-
-    sqlx::query("CREATE TABLE IF NOT EXISTS _dummy (id INTEGER PRIMARY KEY);")
-        .execute(&pool)
+        .connect_with(options)
         .await?;
 
     sqlx::migrate!("./migrations")
