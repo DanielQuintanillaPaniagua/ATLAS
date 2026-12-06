@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Json, State},
+    extract::{Form, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -19,7 +19,7 @@ pub struct LoginRequest {
 pub async fn login(
     State(pool): State<SqlitePool>,
     jar: CookieJar,
-    Json(payload): Json<LoginRequest>,
+    Form(payload): Form<LoginRequest>, // <-- Usamos Form en lugar de Json
 ) -> Response {
     // 1. Verificar contraseña
     let is_valid =
@@ -53,7 +53,14 @@ pub async fn login(
         .http_only(true)
         .build();
 
-    // 5. Devolver éxito con la cookie
+    // 5. Devolver éxito con la cookie y decirle a HTMX que redirija
     let updated_jar = jar.add(cookie);
-    (StatusCode::OK, updated_jar, "Login exitoso").into_response()
+
+    // Creamos una respuesta vacía con la cabecera de redirección de HTMX
+    let mut response = (StatusCode::OK, updated_jar).into_response();
+    response
+        .headers_mut()
+        .insert("HX-Redirect", "/dashboard.html".parse().unwrap());
+
+    response
 }

@@ -5,6 +5,7 @@ pub mod infrastructure;
 pub mod organization;
 
 use axum::{Router, routing::post};
+use tower_http::services::ServeDir;
 
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // 1. Cargar configuración
@@ -14,11 +15,11 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("  {} v{}", cfg.app.name, env!("CARGO_PKG_VERSION"));
     println!("========================================");
 
-    // 2. Iniciar base de datos (solo una vez)
+    // 2. Iniciar base de datos
     let pool = infrastructure::database::init_db(&cfg.database.path).await?;
     println!("  Base de datos lista.");
 
-    // 3. Ejecutar Seed (Usuario + Organización)
+    // 3. Ejecutar Seed
     println!("  Ejecutando Seed de prueba...");
 
     let admin_id = match identity::repository::create_user(
@@ -32,7 +33,6 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         Ok(id) => id,
         Err(_) => {
-            // Si el usuario ya existe, buscamos su ID
             let row = sqlx::query!("SELECT id FROM users WHERE username = 'admin'")
                 .fetch_one(&pool)
                 .await?;
@@ -40,7 +40,6 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // Creamos la organización vinculada al admin
     match organization::repository::create_tenant_with_admin(
         &pool,
         "Clínica Veterinaria Central",
@@ -53,12 +52,13 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
     }
 
-    // 4. Configurar el servidor web Axum
+    // 4. Configurar el servidor web y la carpeta de frontend estático
     let app = Router::new()
         .route("/api/login", post(api::auth::login))
-        .with_state(pool); // Compartir el pool con la API
+        .fallback_service(ServeDir::new("frontend"))
+        .with_state(pool);
 
-    // 5. Iniciar el servidor en el puerto configurado (8080)
+    // 5. Iniciar el servidor
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 
@@ -68,7 +68,6 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("========================================");
 
-    // 6. Arrancar el bucle infinito del servidor
     axum::serve(listener, app).await?;
 
     Ok(())
