@@ -4,24 +4,23 @@ pub mod identity;
 pub mod infrastructure;
 pub mod organization;
 
-use axum::{Router, routing::post};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 use tower_http::services::ServeDir;
 
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    // 1. Cargar configuración
     let cfg = config::load()?;
 
     println!("========================================");
     println!("  {} v{}", cfg.app.name, env!("CARGO_PKG_VERSION"));
     println!("========================================");
 
-    // 2. Iniciar base de datos
     let pool = infrastructure::database::init_db(&cfg.database.path).await?;
     println!("  Base de datos lista.");
 
-    // 3. Ejecutar Seed
     println!("  Ejecutando Seed de prueba...");
-
     let admin_id = match identity::repository::create_user(
         &pool,
         "admin@atlas.com",
@@ -52,13 +51,15 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
     }
 
-    // 4. Configurar el servidor web y la carpeta de frontend estático
+    // --- CONFIGURACIÓN DEL SERVIDOR ---
     let app = Router::new()
         .route("/api/login", post(api::auth::login))
+        // Ruta protegida para el Dashboard
+        .route("/dashboard", get(api::auth::get_dashboard))
+        // Sirve todos los archivos estáticos (HTML, CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
 
-    // 5. Iniciar el servidor
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 

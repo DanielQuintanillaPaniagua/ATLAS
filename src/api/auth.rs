@@ -1,7 +1,7 @@
 use axum::{
     extract::{Form, State},
     http::StatusCode,
-    response::{IntoResponse, Response},
+    response::{Html, IntoResponse, Response},
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use serde::Deserialize;
@@ -19,7 +19,7 @@ pub struct LoginRequest {
 pub async fn login(
     State(pool): State<SqlitePool>,
     jar: CookieJar,
-    Form(payload): Form<LoginRequest>, // <-- Usamos Form en lugar de Json
+    Form(payload): Form<LoginRequest>,
 ) -> Response {
     // 1. Verificar contraseña
     let is_valid =
@@ -32,7 +32,7 @@ pub async fn login(
         return (StatusCode::UNAUTHORIZED, "Credenciales inválidas").into_response();
     }
 
-    // 2. Buscar el ID del usuario para crear la sesión
+    // 2. Buscar el ID del usuario
     let user_row = sqlx::query!("SELECT id FROM users WHERE username = ?", payload.username)
         .fetch_one(&pool)
         .await
@@ -47,20 +47,48 @@ pub async fn login(
         return (StatusCode::INTERNAL_SERVER_ERROR, "Error al crear sesión").into_response();
     }
 
-    // 4. Guardar el token en una Cookie HTTP-Only
+    // 4. Guardar el token en una Cookie
     let cookie = Cookie::build(("session_token", token))
         .path("/")
         .http_only(true)
         .build();
 
-    // 5. Devolver éxito con la cookie y decirle a HTMX que redirija
+    // 5. Redirigir a la ruta protegida del dashboard
     let updated_jar = jar.add(cookie);
-
-    // Creamos una respuesta vacía con la cabecera de redirección de HTMX
     let mut response = (StatusCode::OK, updated_jar).into_response();
+
     response
         .headers_mut()
-        .insert("HX-Redirect", "/dashboard.html".parse().unwrap());
+        .insert("HX-Redirect", "/dashboard".parse().unwrap());
 
     response
+}
+
+/// Endpoint GET /dashboard (Ruta Protegida)
+pub async fn get_dashboard(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
+    // 1. Buscar la cookie del token
+    let token = match jar.get("session_token") {
+        Some(c) => c.value().to_string(),
+        None => return (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
+    };
+
+    // 2. Verificar que el token exista en la BD
+    let session = sqlx::query!("SELECT id FROM sessions WHERE token = ?", token)
+        .fetch_optional(&pool)
+        .await;
+
+    match session {
+        Ok(Some(_)) => {
+            // 3. Token válido, servimos el HTML
+            match tokio::fs::read_to_string("frontend/dashboard.html").await {
+                Ok(html) => Html(html).into_response(),
+                Err(_) => (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Error al cargar el dashboard",
+                )
+                    .into_response(),
+            }
+        }
+        _ => (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
+    }
 }
