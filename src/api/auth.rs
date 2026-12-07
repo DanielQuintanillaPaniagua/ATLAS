@@ -92,3 +92,20 @@ pub async fn get_dashboard(State(pool): State<SqlitePool>, jar: CookieJar) -> Re
         _ => (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
     }
 }
+/// Endpoint GET / (Ruta raíz)
+/// Redirige al dashboard si hay sesión, o al login si no la hay.
+pub async fn index(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
+    let token = match jar.get("session_token") {
+        Some(c) => c.value().to_string(),
+        None => return (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
+    };
+
+    let session = sqlx::query!("SELECT id FROM sessions WHERE token = ?", token)
+        .fetch_optional(&pool)
+        .await;
+
+    match session {
+        Ok(Some(_)) => (StatusCode::FOUND, [("Location", "/dashboard")]).into_response(),
+        _ => (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
+    }
+}

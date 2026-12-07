@@ -1,0 +1,173 @@
+/* frontend/css/dashboard.css */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    display: flex;
+    height: 100vh;
+    background-color: #f4f7f6;
+    overflow: hidden;
+    /* Para que el menú lateral no haga scroll en toda la página */
+}
+
+/* --- MENÚ LATERAL --- */
+.sidebar {
+    width: 260px;
+    background-color: #151c2c;
+    /* Azul oscuro del mockup */
+    color: white;
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 1rem;
+}
+
+.sidebar-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.sidebar-logo img {
+    width: 120px;
+    margin-bottom: 1rem;
+}
+
+.sidebar-logo .tagline {
+    font-size: 0.75rem;
+    color: #a0aec0;
+    text-align: center;
+}
+
+.nav-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    padding: 0.8rem 1rem;
+    color: #a0aec0;
+    text-decoration: none;
+    border-radius: 8px;
+    transition: all 0.3s;
+    font-size: 0.95rem;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    background-color: #3182ce;
+    /* Azul brillante al seleccionar */
+    color: white;
+}
+
+.nav-item svg {
+    margin-right: 12px;
+    width: 20px;
+    height: 20px;
+}
+
+.user-profile {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    background-color: #1a233a;
+    border-radius: 8px;
+    margin-top: 1rem;
+}
+
+.user-profile img {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-right: 10px;
+    background-color: #cbd5e0;
+}
+
+.user-info p {
+    font-size: 0.85rem;
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+
+.user-info span {
+    font-size: 0.75rem;
+    color: #a0aec0;
+}
+
+/* --- ÁREA PRINCIPAL --- */
+.main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.topbar {
+    background-color: white;
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.search-bar {
+    padding: 0.6rem 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    width: 400px;
+    outline: none;
+    background-color: #f8fafc;
+}
+
+.dashboard-content {
+    padding: 2rem;
+}
+
+.dashboard-content h1 {
+    color: #1a233a;
+    font-size: 1.8rem;
+    margin-bottom: 0.5rem;
+}
+
+.dashboard-content p {
+    color: #718096;
+    margin-bottom: 2rem;
+}
+
+/* Tarjetas de resumen (como en tu mockup) */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background-color: white;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    border: 1px solid #edf2f7;
+}
+
+.stat-card h3 {
+    font-size: 0.9rem;
+    color: #718096;
+    margin-bottom: 0.5rem;
+    font-weight: normal;
+}
+
+.stat-card .number {
+    font-size: 2rem;
+    font-weight: bold;
+    color: #1a233a;
+}

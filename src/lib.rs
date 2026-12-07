@@ -53,10 +53,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     // --- CONFIGURACIÓN DEL SERVIDOR ---
     let app = Router::new()
+        .route("/", get(api::auth::index))
         .route("/api/login", post(api::auth::login))
-        // Ruta protegida para el Dashboard
+        .route("/api/dashboard/stats", get(api::dashboard::get_stats))
         .route("/dashboard", get(api::auth::get_dashboard))
-        // Sirve todos los archivos estáticos (HTML, CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
 
