@@ -43,3 +43,17 @@ pub async fn create_patient(
 
     Ok(id)
 }
+pub async fn link_owner(
+    pool: &SqlitePool,
+    patient_id: &str,
+    client_id: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO patient_owners (patient_id, client_id) VALUES (?, ?)",
+        patient_id,
+        client_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}

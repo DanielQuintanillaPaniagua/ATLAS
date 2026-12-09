@@ -1,9 +1,10 @@
 pub mod api;
+pub mod clients;
 pub mod config;
 pub mod identity;
 pub mod infrastructure;
 pub mod organization;
-pub mod patients; // <-- Asegúrate de tener este módulo creado
+pub mod patients;
 
 use axum::{
     Router,
@@ -69,6 +70,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/patients", get(api::patients::list_patients_html))
         .route("/api/patients", post(api::patients::create_patient))
         .route("/api/patients/:id", get(api::patients::get_patient))
+        .route("/api/clients", get(api::clients::list_clients_html))
+        .route("/api/clients", post(api::clients::create_client))
+        .route("/api/patients/link", post(api::patients::link_owner))
+        .route("/api/clients/:id", get(api::clients::get_client))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
 

@@ -17,19 +17,26 @@ pub struct NewPatientForm {
 }
 
 /// Endpoint GET /api/patients
-/// Devuelve el HTML de la tabla con los pacientes.
 pub async fn list_patients_html(State(pool): State<SqlitePool>) -> Html<String> {
-    let patients = sqlx::query!("SELECT id, name, species_id, breed, sex FROM patients LIMIT 10")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+    let patients = sqlx::query!(
+        r#"
+        SELECT p.id, p.name, p.species_id, p.breed, p.sex, c.full_name as "owner_name: Option<String>"
+        FROM patients p
+        LEFT JOIN patient_owners po ON p.id = po.patient_id
+        LEFT JOIN clients c ON po.client_id = c.id
+        LIMIT 10
+        "#
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
 
     let mut html = String::from(
-        "<table class='patient-table'><thead><tr><th>Nombre</th><th>Especie</th><th>Raza</th><th>Sexo</th><th>Acciones</th></tr></thead><tbody>",
+        "<table class='patient-table'><thead><tr><th>Nombre</th><th>Especie</th><th>Dueño</th><th>Acciones</th></tr></thead><tbody>",
     );
 
     if patients.is_empty() {
-        html.push_str("<tr><td colspan='5' style='text-align:center;'>No hay pacientes registrados.</td></tr>");
+        html.push_str("<tr><td colspan='4' style='text-align:center;'>No hay pacientes registrados.</td></tr>");
     } else {
         for p in patients {
             let species = if p.species_id == "sp_dog" {
@@ -37,24 +44,22 @@ pub async fn list_patients_html(State(pool): State<SqlitePool>) -> Html<String> 
             } else {
                 "Gato"
             };
-            let breed = p.breed.unwrap_or_else(|| "-".to_string());
-            let sexo = if p.sex == Some("M".to_string()) {
-                "Macho"
-            } else {
-                "Hembra"
-            };
 
-            // CORRECCIÓN: Usamos comillas simples en los atributos HTML
+            // CORRECCIÓN: Usamos unwrap_or en lugar de unwrap_or_else para evitar el error de tipo
+            let owner = p
+                .owner_name
+                .unwrap_or_else(|| Some("Sin dueño".to_string()))
+                .unwrap_or_else(|| "Sin dueño".to_string());
             html.push_str(&format!(
                 r#"<tr>
-                    <td>{}</td><td>{}</td><td>{}</td><td>{}</td>
+                    <td>{}</td><td>{}</td><td><strong>{}</strong></td>
                     <td>
                         <button hx-get='/api/patients/{}' hx-target='#modal-content' hx-trigger='click'>
                             Ver
                         </button>
                     </td>
                 </tr>"#,
-                p.name, species, breed, sexo, p.id
+                p.name, species, owner, p.id
             ));
         }
     }
@@ -63,7 +68,6 @@ pub async fn list_patients_html(State(pool): State<SqlitePool>) -> Html<String> 
 }
 
 /// Endpoint POST /api/patients
-/// Crea un nuevo paciente y notifica a HTMX.
 pub async fn create_patient(
     State(pool): State<SqlitePool>,
     Form(payload): Form<NewPatientForm>,
@@ -106,6 +110,7 @@ pub async fn create_patient(
         }
     }
 }
+
 /// Endpoint GET /api/patients/:id
 pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>) -> Html<String> {
     let patient_id = id;
@@ -114,9 +119,13 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
         .fetch_one(&pool)
         .await;
 
+    let clients = sqlx::query!("SELECT id, full_name FROM clients")
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default();
+
     match p {
         Ok(patient) => {
-            // --- AQUÍ VAN LAS DOS LÍNEAS NUEVAS ---
             let species_name = if patient.species_id == "sp_dog" {
                 "Perro"
             } else {
@@ -127,8 +136,16 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
             } else {
                 "Hembra"
             };
-            // --------------------------------------
 
+            let mut client_options = String::new();
+            for c in clients {
+                client_options.push_str(&format!(
+                    "<option value='{}'>{}</option>",
+                    c.id, c.full_name
+                ));
+            }
+
+            // CORRECCIÓN: Cambiamos las comillas dobles por simples en todos los atributos HTML
             let html = format!(
                 r#"
                 <div style="padding: 1rem;">
@@ -138,6 +155,23 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
                     <p><strong>Raza:</strong> {}</p>
                     <p><strong>Sexo:</strong> {}</p>
                     <p><strong>Peso:</strong> {} kg</p>
+                    
+                    <hr style="margin: 1rem 0; border: 0; border-top: 1px solid #e2e8f0;">
+                    
+                    <h3 style="font-size: 1rem; margin-bottom: 0.5rem;">Asignar Dueño</h3>
+                    <form hx-post='/api/patients/link' 
+                          hx-target='#patient-list' 
+                          hx-swap='innerHTML' 
+                          hx-on::after-request='document.getElementById("myModal").style.display="none"'>
+                        <input type="hidden" name="patient_id" value="{}">
+                        <div class='form-group'>
+                            <select name='client_id' required>
+                                <option value=''>Selecciona un dueño...</option>
+                                {}
+                            </select>
+                        </div>
+                        <button type='submit' class='btn-primary' style='padding: 0.5rem;'>Vincular</button>
+                    </form>
                 </div>
                 "#,
                 patient.name,
@@ -146,10 +180,34 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
                 species_name,
                 patient.breed.unwrap_or_else(|| "-".to_string()),
                 sexo,
-                patient.weight.unwrap_or(0.0)
+                patient.weight.unwrap_or(0.0),
+                patient.id,
+                client_options
             );
             Html(html)
         }
         Err(_) => Html("<p>Paciente no encontrado</p>".to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct LinkOwnerForm {
+    pub patient_id: String,
+    pub client_id: String,
+}
+
+/// Endpoint POST /api/patients/link
+pub async fn link_owner(
+    State(pool): State<SqlitePool>,
+    Form(payload): Form<LinkOwnerForm>,
+) -> Response {
+    let result = repository::link_owner(&pool, &payload.patient_id, &payload.client_id).await;
+
+    match result {
+        Ok(_) => (StatusCode::OK, [("HX-Trigger", "ownerLinked")]).into_response(),
+        Err(e) => {
+            println!("Error al vincular dueño: {}", e);
+            (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
+        }
     }
 }
