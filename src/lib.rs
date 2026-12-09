@@ -3,6 +3,7 @@ pub mod config;
 pub mod identity;
 pub mod infrastructure;
 pub mod organization;
+pub mod patients; // <-- Asegúrate de tener este módulo creado
 
 use axum::{
     Router,
@@ -39,6 +40,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
+    // Creamos la organización
     match organization::repository::create_tenant_with_admin(
         &pool,
         "Clínica Veterinaria Central",
@@ -51,12 +53,22 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
     }
 
+    // --- OBTENER EL ID DE LA ORGANIZACIÓN (Fuera del match) ---
+    let org_id_query = sqlx::query!("SELECT id FROM organizations LIMIT 1")
+        .fetch_one(&pool)
+        .await?;
+    println!("  🔑 EL ID DE LA ORGANIZACIÓN ES: {}", org_id_query.id);
+    // ----------------------------------------------------------
+
     // --- CONFIGURACIÓN DEL SERVIDOR ---
     let app = Router::new()
         .route("/", get(api::auth::index))
         .route("/api/login", post(api::auth::login))
         .route("/api/dashboard/stats", get(api::dashboard::get_stats))
         .route("/dashboard", get(api::auth::get_dashboard))
+        .route("/api/patients", get(api::patients::list_patients_html))
+        .route("/api/patients", post(api::patients::create_patient))
+        .route("/api/patients/:id", get(api::patients::get_patient))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
 

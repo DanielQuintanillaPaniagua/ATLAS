@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS - Pacientes</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        /* Estilos rápidos para la tabla */
+        .patient-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        .patient-table th,
+        .patient-table td {
+            padding: 1rem;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        .patient-table th {
+            background-color: #f8fafc;
+            color: #718096;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.3rem;
+            color: #4a5568;
+            font-size: 0.9rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.6rem;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            outline: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- MENÚ LATERAL (Igual que en el dashboard) -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <img src="/img/logo-atlas.png" alt="ATLAS Logo">
+            <div class="tagline">Cuidamos lo que más importa</div>
+        </div>
+        <nav class="nav-menu">
+            <a href="/dashboard" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
+                    </path>
+                </svg>
+                Inicio
+            </a>
+            <a href="/patients.html" class="nav-item active">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+                    </path>
+                </svg>
+                Pacientes
+            </a>
+            <a href="#" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2">
+                    </path>
+                </svg>
+                Consultas
+            </a>
+            <a href="#" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                </svg>
+                Inventario
+            </a>
+            <a href="#" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                    </path>
+                </svg>
+                Finanzas
+            </a>
+        </nav>
+        <div class="user-profile">
+            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
+            <div class="user-info">
+                <p>Dr. Daniel Q.</p>
+                <span>Veterinario</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+        <header class="topbar">
+            <input type="text" class="search-bar" placeholder="Buscar pacientes, dueños...">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <span>🔔</span>
+                <span>⚙️</span>
+            </div>
+        </header>
+
+        <div class="dashboard-content">
+            <h1>Pacientes</h1>
+            <p>Gestiona la información de tus pacientes</p>
+
+            <div style="display: flex; gap: 2rem; margin-top: 2rem;">
+                <!-- Formulario para agregar paciente -->
+                <div
+                    style="flex: 1; background: white; padding: 1.5rem; border-radius: 8px; height: fit-content; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                    <h2 style="margin-bottom: 1rem; font-size: 1.2rem;">Nuevo Paciente</h2>
+
+                    <!-- El formulario usa HTMX para enviar datos y actualizar la tabla -->
+                    <form hx-post="/api/patients" hx-on::after-request="this.reset()">
+                        <div class="form-group">
+                            <label>Nombre</label>
+                            <input type="text" name="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Especie</label>
+                            <select name="species_id">
+                                <option value="sp_dog">Perro</option>
+                                <option value="sp_cat">Gato</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Raza</label>
+                            <input type="text" name="breed">
+                        </div>
+                        <div class="form-group">
+                            <label>Sexo</label>
+                            <select name="sex">
+                                <option value="M">Macho</option>
+                                <option value="H">Hembra</option>
+                            </select>
+                        </div>
+                        <button type="submit"
+                            style="width: 100%; padding: 0.8rem; background-color: #3182ce; color: white; border: none; border-radius: 6px; cursor: pointer;">
+                            Guardar Paciente
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Tabla de pacientes cargada dinámicamente -->
+                <div style="flex: 2;">
+                    <!-- Este div se llena automáticamente al cargar la página -->
+                    <div id="patient-list" hx-get="/api/patients" hx-trigger="load, patientCreated from:body">
+                        <p>Cargando pacientes...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <!-- El contenedor del Modal (está oculto por defecto) -->
+    <div id="myModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+        <div
+            style="background: white; width: 500px; margin: 10% auto; padding: 20px; border-radius: 8px; position: relative; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <!-- Botón para cerrar -->
+            <span onclick="document.getElementById('myModal').style.display='none'"
+                style="position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 20px;">&times;</span>
+
+            <!-- Aquí HTMX inyectará los datos del paciente -->
+            <div id="modal-content">
+                Cargando...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Este script escucha cuando HTMX termina de cargar datos y muestra el modal
+        document.body.addEventListener('htmx:afterOnLoad', function (evt) {
+            // Si la petición fue para abrir el modal, lo mostramos
+            if (evt.detail.target.id === "modal-content") {
+                document.getElementById('myModal').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+
+</html>
