@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS - Agenda</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <!-- CORREGIDO: Ahora apunta a appointments.css -->
+    <link rel="stylesheet" href="/css/appointments.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <img src="/img/logo-atlas.png" alt="ATLAS Logo">
+            <div class="tagline">Cuidamos lo que más importa</div>
+        </div>
+        <nav class="nav-menu">
+            <a href="/dashboard" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
+                    </path>
+                </svg>
+                Inicio
+            </a>
+            <a href="/patients.html" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+                    </path>
+                </svg>
+                Pacientes
+            </a>
+            <a href="/clients.html" class="nav-item">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z">
+                    </path>
+                </svg>
+                Dueños
+            </a>
+            <a href="/appointments.html" class="nav-item active">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z">
+                    </path>
+                </svg>
+                Agenda
+            </a>
+        </nav>
+        <div class="user-profile">
+            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
+            <div class="user-info">
+                <p>Dr. Daniel Q.</p>
+                <span>Veterinario</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <input type="text" class="search-bar" placeholder="Buscar citas...">
+        </header>
+
+        <div class="dashboard-content">
+            <h1>Agenda de Citas</h1>
+            <p>Programa y gestiona las consultas</p>
+
+            <div class="split-layout">
+                <div class="split-left">
+                    <h2 class="form-title">Nueva Cita</h2>
+
+                    <form hx-post="/api/appointments" hx-on::after-request="this.reset()">
+                        <div class="form-group">
+                            <label>Paciente</label>
+                            <select name="patient_id" id="patient-options" required>
+                                <option value="">Cargando pacientes...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha y Hora</label>
+                            <input type="datetime-local" name="scheduled_start" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Motivo de la consulta</label>
+                            <input type="text" name="reason" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Agendar Cita</button>
+                    </form>
+                </div>
+
+                <div class="split-right">
+                    <div id="appointment-list" hx-get="/api/appointments"
+                        hx-trigger="load, appointmentCreated from:body">
+                        <p>Cargando agenda...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+</body>
+
+</html>

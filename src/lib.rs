@@ -1,4 +1,5 @@
 pub mod api;
+pub mod appointments;
 pub mod clients;
 pub mod config;
 pub mod identity;
@@ -74,6 +75,14 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/clients", post(api::clients::create_client))
         .route("/api/patients/link", post(api::patients::link_owner))
         .route("/api/clients/:id", get(api::clients::get_client))
+        .route(
+            "/api/appointments",
+            get(api::appointments::list_appointments_html),
+        )
+        .route(
+            "/api/appointments",
+            post(api::appointments::create_appointment),
+        )
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
 

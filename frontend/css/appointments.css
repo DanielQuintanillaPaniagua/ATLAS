@@ -1,0 +1,105 @@
+.status-pending {
+    color: #d97706;
+    /* Naranja */
+    font-weight: bold;
+    background-color: #fef3c7;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+.status-completed {
+    color: #059669;
+    /* Verde */
+    font-weight: bold;
+    background-color: #d1fae5;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+/* Estilos para el formulario */
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: #4a5568;
+    font-size: 0.9rem;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    outline: none;
+    font-family: inherit;
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 0.8rem;
+    background-color: #3182ce;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+}
+
+.btn-primary:hover {
+    background-color: #2b6cb0;
+}
+
+/* El layout de dos columnas */
+.split-layout {
+    display: flex;
+    gap: 2rem;
+    margin-top: 2rem;
+}
+
+.split-left {
+    flex: 1;
+    background: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    height: fit-content;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.split-right {
+    flex: 2;
+}
+
+/* Tabla para citas */
+.appointment-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.appointment-table th,
+.appointment-table td {
+    padding: 1rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+}
+
+.appointment-table th {
+    background-color: #f8fafc;
+    color: #718096;
+    font-size: 0.9rem;
+}
+
+.form-title {
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+    color: #1a233a;
+}
