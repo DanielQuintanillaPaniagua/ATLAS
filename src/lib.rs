@@ -5,6 +5,7 @@ pub mod config;
 pub mod consultations;
 pub mod identity;
 pub mod infrastructure;
+pub mod inventory;
 pub mod organization;
 pub mod patients;
 
@@ -93,6 +94,8 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
             post(api::consultations::create_consultation),
         )
         .route("/logout", get(api::auth::logout))
+        .route("/api/inventory", get(api::inventory::list_inventory_html))
+        .route("/api/inventory", post(api::inventory::create_product))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
     let listener =
