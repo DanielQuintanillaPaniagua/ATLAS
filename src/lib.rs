@@ -2,6 +2,7 @@ pub mod api;
 pub mod appointments;
 pub mod clients;
 pub mod config;
+pub mod consultations;
 pub mod identity;
 pub mod infrastructure;
 pub mod organization;
@@ -82,6 +83,14 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route(
             "/api/appointments",
             post(api::appointments::create_appointment),
+        )
+        .route(
+            "/api/consultations",
+            get(api::consultations::list_consultations_html),
+        )
+        .route(
+            "/api/consultations",
+            post(api::consultations::create_consultation),
         )
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);

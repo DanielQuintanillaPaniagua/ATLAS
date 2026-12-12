@@ -79,7 +79,7 @@ pub async fn get_dashboard(State(pool): State<SqlitePool>, jar: CookieJar) -> Re
 
     match session {
         Ok(Some(_)) => {
-            // 3. Token válido, servimos el HTML
+            // 3. Token válido, servimos el HTML DEL ARCHIVO FÍSICO
             match tokio::fs::read_to_string("frontend/dashboard.html").await {
                 Ok(html) => Html(html).into_response(),
                 Err(_) => (
