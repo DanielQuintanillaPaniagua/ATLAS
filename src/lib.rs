@@ -92,9 +92,9 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "/api/consultations",
             post(api::consultations::create_consultation),
         )
+        .route("/logout", get(api::auth::logout))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
-
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 

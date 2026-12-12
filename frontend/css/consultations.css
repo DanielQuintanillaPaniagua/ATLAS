@@ -80,3 +80,20 @@
 .split-right {
     flex: 2;
 }
+
+.logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fc8181;
+    /* Color rojo suave */
+    text-decoration: none;
+    font-size: 0.85rem;
+    padding: 0.5rem;
+    border-radius: 6px;
+    transition: background 0.2s;
+}
+
+.logout-btn:hover {
+    background-color: rgba(252, 129, 129, 0.1);
+}

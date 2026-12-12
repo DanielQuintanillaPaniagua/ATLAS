@@ -109,3 +109,14 @@ pub async fn index(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
         _ => (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
     }
 }
+pub async fn logout(jar: CookieJar) -> Response {
+    // Al remover la cookie, el navegador la elimina automáticamente
+    let updated_jar = jar.remove(Cookie::from("session_token"));
+
+    (
+        StatusCode::FOUND,
+        updated_jar,
+        [("Location", "/login.html")],
+    )
+        .into_response()
+}

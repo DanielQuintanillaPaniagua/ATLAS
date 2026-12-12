@@ -171,3 +171,36 @@ body {
     font-weight: bold;
     color: #1a233a;
 }
+
+table button {
+    padding: 0.4rem 0.8rem;
+    background-color: #3182ce;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+table button:hover {
+    background-color: #2b6cb0;
+}
+
+.logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fc8181;
+    /* Color rojo suave */
+    text-decoration: none;
+    font-size: 0.85rem;
+    padding: 0.5rem;
+    border-radius: 6px;
+    transition: background 0.2s;
+}
+
+.logout-btn:hover {
+    background-color: rgba(252, 129, 129, 0.1);
+}
