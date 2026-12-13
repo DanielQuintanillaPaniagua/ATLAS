@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Inventario{% endblock %}
+
+{% block nav_inventario %}
+<a href="/inventory" class="nav-item active">Inventario</a>
+{% endblock %}
+
+{% block content %}
+<h1>Inventario</h1>
+<p>Controla tus medicamentos y suministros</p>
+
+<div class="split-layout">
+    <div class="split-left">
+        <h2 class="form-title">Nuevo Producto</h2>
+        <form hx-post="/api/inventory" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Nombre</label>
+                <input type="text" name="name" required>
+            </div>
+            <div class="form-group">
+                <label>Categoría</label>
+                <select name="category">
+                    <option value="Medicamento">Medicamento</option>
+                    <option value="Vacuna">Vacuna</option>
+                    <option value="Alimento">Alimento</option>
+                    <option value="Insumo">Insumo</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Precio ($)</label>
+                <input type="number" step="0.01" name="price" required>
+            </div>
+            <div class="form-group">
+                <label>Stock Actual</label>
+                <input type="number" name="stock" required>
+            </div>
+            <div class="form-group">
+                <label>Stock Mínimo (Alerta)</label>
+                <input type="number" name="min_stock" value="5" required>
+            </div>
+            <button type="submit" class="btn-primary">Guardar Producto</button>
+        </form>
+    </div>
+    <div class="split-right">
+        <div id="inventory-list" hx-get="/api/inventory" hx-trigger="load, productCreated from:body">
+            <p>Cargando inventario...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Consultas{% endblock %}
+
+{% block nav_consultas %}
+<a href="/consultations" class="nav-item active">Consultas</a>
+{% endblock %}
+
+{% block content %}
+<h1>Consultas Médicas</h1>
+<p>Registra las atenciones de tus pacientes</p>
+
+<div class="split-layout">
+    <div class="split-left">
+        <h2 class="form-title">Nueva Consulta</h2>
+        <form hx-post="/api/consultations" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Paciente</label>
+                <select name="patient_id" id="patient-options" required>
+                    <option value="">Cargando pacientes...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Motivo</label>
+                <input type="text" name="reason" required>
+            </div>
+            <div class="form-group">
+                <label>Diagnóstico</label>
+                <input type="text" name="diagnosis">
+            </div>
+            <div class="form-group">
+                <label>Peso (kg)</label>
+                <input type="number" step="0.1" name="weight" placeholder="Ej: 3.5">
+            </div>
+            <div class="form-group">
+                <label>Notas</label>
+                <input type="text" name="notes">
+            </div>
+            <button type="submit" class="btn-primary">Guardar Consulta</button>
+        </form>
+    </div>
+    <div class="split-right">
+        <div id="consultation-list" hx-get="/api/consultations" hx-trigger="load, consultationCreated from:body">
+            <p>Cargando consultas...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

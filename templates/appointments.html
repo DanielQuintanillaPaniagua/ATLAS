@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda{% endblock %}
+
+{% block nav_agenda %}
+<a href="/appointments" class="nav-item active">Agenda</a>
+{% endblock %}
+
+{% block content %}
+<h1>Agenda de Citas</h1>
+<p>Programa y gestiona las consultas</p>
+
+<div class="split-layout">
+    <div class="split-left">
+        <h2 class="form-title">Nueva Cita</h2>
+        <form hx-post="/api/appointments" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Paciente</label>
+                <select name="patient_id" id="patient-options" required>
+                    <option value="">Cargando pacientes...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Fecha y Hora</label>
+                <input type="datetime-local" name="scheduled_start" required>
+            </div>
+            <div class="form-group">
+                <label>Motivo de la consulta</label>
+                <input type="text" name="reason" required>
+            </div>
+            <button type="submit" class="btn-primary">Agendar Cita</button>
+        </form>
+    </div>
+    <div class="split-right">
+        <div id="appointment-list" hx-get="/api/appointments" hx-trigger="load, appointmentCreated from:body">
+            <p>Cargando agenda...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS - {% block title %}Dashboard{% endblock %}</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/patients.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <img src="/img/logo-atlas.png" alt="ATLAS Logo">
+            <div class="tagline">Cuidamos lo que más importa</div>
+        </div>
+        <nav class="nav-menu">
+            <!-- Usamos un bloque dinámico para marcar el botón activo -->
+            {% block nav_inicio %}<a href="/dashboard" class="nav-item">Inicio</a>{% endblock %}
+            {% block nav_pacientes %}<a href="/patients" class="nav-item">Pacientes</a>{% endblock %}
+            {% block nav_clientes %}<a href="/clients" class="nav-item">Dueños</a>{% endblock %}
+            {% block nav_consultas %}<a href="/consultations" class="nav-item">Consultas</a>{% endblock %}
+            {% block nav_agenda %}<a href="/appointments" class="nav-item">Agenda</a>{% endblock %}
+            {% block nav_inventario %}<a href="/inventory" class="nav-item">Inventario</a>{% endblock %}
+            {% block nav_finanzas %}<a href="/finance" class="nav-item">Finanzas</a>{% endblock %}
+        </nav>
+        <div class="user-profile">
+            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
+            <div class="user-info">
+                <p>Dr. Daniel Q.</p>
+                <span>Veterinario</span>
+            </div>
+        </div>
+        <a href="/logout" class="logout-btn">Cerrar sesión</a>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <input type="text" class="search-bar" placeholder="Buscar...">
+        </header>
+        <div class="dashboard-content">
+            <!-- Aquí se inyectará el contenido específico de cada página -->
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+</body>
+
+</html>

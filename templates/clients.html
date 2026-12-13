@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Dueños{% endblock %}
+
+{% block nav_clientes %}
+<a href="/clients" class="nav-item active">Dueños</a>
+{% endblock %}
+
+{% block content %}
+<h1>Dueños / Clientes</h1>
+<p>Gestiona la información de los propietarios</p>
+
+<div class="split-layout">
+    <div class="split-left">
+        <h2 class="form-title">Nuevo Dueño</h2>
+        <form hx-post="/api/clients" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Nombre Completo</label>
+                <input type="text" name="full_name" required>
+            </div>
+            <div class="form-group">
+                <label>Teléfono</label>
+                <input type="text" name="phone">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email">
+            </div>
+            <button type="submit" class="btn-primary">Guardar Dueño</button>
+        </form>
+    </div>
+    <div class="split-right">
+        <div id="client-list" hx-get="/api/clients" hx-trigger="load, clientCreated from:body">
+            <p>Cargando dueños...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="myModal"
+    style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div
+        style="background: white; width: 500px; margin: 10% auto; padding: 20px; border-radius: 8px; position: relative;">
+        <span onclick="document.getElementById('myModal').style.display='none'"
+            style="position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 20px;">&times;</span>
+        <div id="modal-content">Cargando...</div>
+    </div>
+</div>
+<script>
+    document.body.addEventListener('htmx:afterOnLoad', function (evt) {
+        if (evt.detail.target.id === "modal-content") {
+            document.getElementById('myModal').style.display = 'block';
+        }
+    });
+</script>
+{% endblock %}

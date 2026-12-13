@@ -9,11 +9,74 @@ pub mod inventory;
 pub mod organization;
 pub mod patients;
 
+use askama::Template;
 use axum::{
     Router,
+    response::Html, // Importamos Html para la respuesta
     routing::{get, post},
 };
 use tower_http::services::ServeDir;
+
+// 1. Definimos la plantilla
+#[derive(Template)]
+#[template(path = "patients.html")]
+struct PatientsTemplate;
+#[derive(Template)]
+#[template(path = "clients.html")]
+struct ClientsTemplate;
+
+#[derive(Template)]
+#[template(path = "appointments.html")]
+struct AppointmentsTemplate;
+
+#[derive(Template)]
+#[template(path = "consultations.html")]
+struct ConsultationsTemplate;
+
+#[derive(Template)]
+#[template(path = "inventory.html")]
+struct InventoryTemplate;
+
+// 2. Creamos el handler (manejador) que Axum sí entiende
+async fn patients_page() -> Html<String> {
+    let template = PatientsTemplate;
+    Html(
+        template
+            .render()
+            .unwrap_or_else(|_| "Error al renderizar".to_string()),
+    )
+}
+async fn clients_page() -> Html<String> {
+    Html(
+        ClientsTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
+
+async fn appointments_page() -> Html<String> {
+    Html(
+        AppointmentsTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
+
+async fn consultations_page() -> Html<String> {
+    Html(
+        ConsultationsTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
+
+async fn inventory_page() -> Html<String> {
+    Html(
+        InventoryTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
 
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = config::load()?;
@@ -44,7 +107,6 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // Creamos la organización
     match organization::repository::create_tenant_with_admin(
         &pool,
         "Clínica Veterinaria Central",
@@ -57,12 +119,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
     }
 
-    // --- OBTENER EL ID DE LA ORGANIZACIÓN (Fuera del match) ---
     let org_id_query = sqlx::query!("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
         .await?;
     println!("  🔑 EL ID DE LA ORGANIZACIÓN ES: {}", org_id_query.id);
-    // ----------------------------------------------------------
 
     // --- CONFIGURACIÓN DEL SERVIDOR ---
     let app = Router::new()
@@ -70,12 +130,20 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/login", post(api::auth::login))
         .route("/api/dashboard/stats", get(api::dashboard::get_stats))
         .route("/dashboard", get(api::auth::get_dashboard))
+        .route("/logout", get(api::auth::logout))
+        // === RUTAS DE LAS PÁGINAS (Vistas completas con plantillas) ===
+        .route("/patients", get(patients_page))
+        .route("/clients", get(clients_page))
+        .route("/appointments", get(appointments_page))
+        .route("/consultations", get(consultations_page))
+        .route("/inventory", get(inventory_page))
+        // === RUTAS DE LA API (Fragmentos HTML para HTMX) ===
         .route("/api/patients", get(api::patients::list_patients_html))
         .route("/api/patients", post(api::patients::create_patient))
         .route("/api/patients/:id", get(api::patients::get_patient))
+        .route("/api/patients/link", post(api::patients::link_owner))
         .route("/api/clients", get(api::clients::list_clients_html))
         .route("/api/clients", post(api::clients::create_client))
-        .route("/api/patients/link", post(api::patients::link_owner))
         .route("/api/clients/:id", get(api::clients::get_client))
         .route(
             "/api/appointments",
@@ -93,11 +161,12 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "/api/consultations",
             post(api::consultations::create_consultation),
         )
-        .route("/logout", get(api::auth::logout))
         .route("/api/inventory", get(api::inventory::list_inventory_html))
         .route("/api/inventory", post(api::inventory::create_product))
+        // Servir archivos estáticos (CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
+
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 
