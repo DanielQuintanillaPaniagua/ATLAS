@@ -3,24 +3,25 @@ pub mod appointments;
 pub mod clients;
 pub mod config;
 pub mod consultations;
+pub mod finance;
 pub mod identity;
 pub mod infrastructure;
 pub mod inventory;
 pub mod organization;
 pub mod patients;
-
 use askama::Template;
 use axum::{
     Router,
-    response::Html, // Importamos Html para la respuesta
+    response::Html,
     routing::{get, post},
 };
 use tower_http::services::ServeDir;
 
-// 1. Definimos la plantilla
+// --- PLANTILLAS ---
 #[derive(Template)]
 #[template(path = "patients.html")]
 struct PatientsTemplate;
+
 #[derive(Template)]
 #[template(path = "clients.html")]
 struct ClientsTemplate;
@@ -37,13 +38,16 @@ struct ConsultationsTemplate;
 #[template(path = "inventory.html")]
 struct InventoryTemplate;
 
-// 2. Creamos el handler (manejador) que Axum sí entiende
+#[derive(Template)]
+#[template(path = "finance.html")]
+struct FinanceTemplate;
+
+// --- HANDLERS ---
 async fn patients_page() -> Html<String> {
-    let template = PatientsTemplate;
     Html(
-        template
+        PatientsTemplate
             .render()
-            .unwrap_or_else(|_| "Error al renderizar".to_string()),
+            .unwrap_or_else(|_| "Error".to_string()),
     )
 }
 async fn clients_page() -> Html<String> {
@@ -53,7 +57,6 @@ async fn clients_page() -> Html<String> {
             .unwrap_or_else(|_| "Error".to_string()),
     )
 }
-
 async fn appointments_page() -> Html<String> {
     Html(
         AppointmentsTemplate
@@ -61,7 +64,6 @@ async fn appointments_page() -> Html<String> {
             .unwrap_or_else(|_| "Error".to_string()),
     )
 }
-
 async fn consultations_page() -> Html<String> {
     Html(
         ConsultationsTemplate
@@ -69,7 +71,6 @@ async fn consultations_page() -> Html<String> {
             .unwrap_or_else(|_| "Error".to_string()),
     )
 }
-
 async fn inventory_page() -> Html<String> {
     Html(
         InventoryTemplate
@@ -77,7 +78,13 @@ async fn inventory_page() -> Html<String> {
             .unwrap_or_else(|_| "Error".to_string()),
     )
 }
-
+async fn finance_page() -> Html<String> {
+    Html(
+        FinanceTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = config::load()?;
 
@@ -163,6 +170,9 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route("/api/inventory", get(api::inventory::list_inventory_html))
         .route("/api/inventory", post(api::inventory::create_product))
+        .route("/api/finance", get(api::finance::list_invoices_html))
+        .route("/api/finance", post(api::finance::create_invoice))
+        .route("/finance", get(finance_page))
         // Servir archivos estáticos (CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
