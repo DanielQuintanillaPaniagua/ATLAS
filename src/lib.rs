@@ -41,6 +41,9 @@ struct InventoryTemplate;
 #[derive(Template)]
 #[template(path = "finance.html")]
 struct FinanceTemplate;
+#[derive(Template)]
+#[template(path = "settings.html")]
+struct SettingsTemplate;
 
 // --- HANDLERS ---
 async fn patients_page() -> Html<String> {
@@ -81,6 +84,13 @@ async fn inventory_page() -> Html<String> {
 async fn finance_page() -> Html<String> {
     Html(
         FinanceTemplate
+            .render()
+            .unwrap_or_else(|_| "Error".to_string()),
+    )
+}
+async fn settings_page() -> Html<String> {
+    Html(
+        SettingsTemplate
             .render()
             .unwrap_or_else(|_| "Error".to_string()),
     )
@@ -173,6 +183,8 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/finance", get(api::finance::list_invoices_html))
         .route("/api/finance", post(api::finance::create_invoice))
         .route("/finance", get(finance_page))
+        .route("/settings", get(settings_page))
+        .route("/api/notifications", get(api::dashboard::get_notifications))
         // Servir archivos estáticos (CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);

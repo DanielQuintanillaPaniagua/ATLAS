@@ -100,8 +100,24 @@
         <header class="topbar">
             <input type="text" class="search-bar" placeholder="Buscar pacientes, dueños...">
             <div style="display: flex; gap: 1rem; align-items: center;">
-                <span>🔔</span>
-                <span>⚙️</span>
+                <header class="topbar">
+                    <input type="text" class="search-bar" placeholder="Buscar pacientes, dueños...">
+                    <div style="display: flex; gap: 1rem; align-items: center;">
+                        <!-- CAMPANA con HTMX -->
+                        <span style="cursor: pointer;" hx-get="/api/notifications" hx-target="#notification-panel"
+                            hx-swap="innerHTML">
+                            🔔
+                        </span>
+
+                        <!-- ENGRANAJE como enlace -->
+                        <a href="/settings" style="text-decoration: none; color: inherit;">
+                            ⚙️
+                        </a>
+                    </div>
+                </header>
+
+                <!-- Contenedor flotante para las notificaciones -->
+                <div id="notification-panel" style="position: absolute; top: 60px; right: 20px; z-index: 1000;"></div>
             </div>
         </header>
 

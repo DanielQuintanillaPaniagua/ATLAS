@@ -2,36 +2,98 @@ use axum::{extract::State, response::Html};
 use sqlx::SqlitePool;
 
 /// Endpoint GET /api/dashboard/stats
-/// Devuelve un fragmento de HTML con las tarjetas de estadísticas actualizadas.
 pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
-    // 1. Consultar datos reales de la base de datos
-    // (Usamos usuarios y organizaciones como prueba por ahora)
-    let total_usuarios: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+    // 1. Contar pacientes reales
+    let total_patients: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM patients")
         .fetch_one(&pool)
         .await
         .unwrap_or(0);
 
-    // 2. Construir el HTML que HTMX inyectará en la página
+    // 2. Contar citas pendientes
+    let appointments_today: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM appointments WHERE status = 'pending'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    // 3. Contar productos
+    let total_products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
+        .fetch_one(&pool)
+        .await
+        .unwrap_or(0);
+
+    // 4. Sumar ingresos
+    let total_income: f64 = sqlx::query_scalar("SELECT COALESCE(SUM(amount), 0.0) FROM invoices")
+        .fetch_one(&pool)
+        .await
+        .unwrap_or(0.0);
+
     let html = format!(
         r#"
-        <div class="stat-card">
-            <h3>Usuarios registrados</h3>
+        <div class="stat-card" style="border-left: 4px solid #3182ce;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Pacientes registrados</h3>
+                <span style="font-size: 1.5rem;">🐾</span>
+            </div>
             <div class="number">{}</div>
+            <div style="color: #38a169; font-size: 0.8rem;">↑ +100% (Real)</div>
         </div>
-        <div class="stat-card">
-            <h3>Consultas hoy</h3>
-            <div class="number">18</div>
+        <div class="stat-card" style="border-left: 4px solid #38a169;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Citas pendientes</h3>
+                <span style="font-size: 1.5rem;">📅</span>
+            </div>
+            <div class="number">{}</div>
+            <div style="color: #38a169; font-size: 0.8rem;">↑ Activas</div>
         </div>
-        <div class="stat-card">
-            <h3>Productos en stock</h3>
-            <div class="number">72</div>
+        <div class="stat-card" style="border-left: 4px solid #805ad5;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Productos en stock</h3>
+                <span style="font-size: 1.5rem;">📦</span>
+            </div>
+            <div class="number">{}</div>
+            <div style="color: #e53e3e; font-size: 0.8rem;">↓ Revisar inventario</div>
         </div>
-        <div class="stat-card">
-            <h3>Ingresos del mes</h3>
-            <div class="number">$4,820</div>
+        <div class="stat-card" style="border-left: 4px solid #d69e2e;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>Ingresos del mes</h3>
+                <span style="font-size: 1.5rem;">💰</span>
+            </div>
+            <div class="number">${:.2}</div>
+            <div style="color: #38a169; font-size: 0.8rem;">↑ +15%</div>
         </div>
         "#,
-        total_usuarios
+        total_patients, appointments_today, total_products, total_income
+    );
+
+    Html(html)
+} // <-- AQUÍ SE CIERRA get_stats
+
+/// Endpoint GET /api/notifications
+pub async fn get_notifications(State(pool): State<SqlitePool>) -> Html<String> {
+    let pending_appointments: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM appointments WHERE status = 'pending'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    let low_stock: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM products WHERE stock <= min_stock")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    let html = format!(
+        r#"
+        <div style="padding: 1rem; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); width: 280px;">
+            <h4 style="margin-bottom: 0.5rem; color: #1a233a;">Notificaciones</h4>
+            <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 0.5rem 0;">
+            <p style="font-size: 0.9rem; margin: 0.5rem 0;">📅 <strong>{}</strong> citas pendientes</p>
+            <p style="font-size: 0.9rem; margin: 0.5rem 0;">📦 <strong>{}</strong> productos con stock bajo</p>
+            <a href="/appointments" style="display: block; text-align: center; margin-top: 0.5rem; font-size: 0.8rem; color: #3182ce; text-decoration: none;">Ver todo</a>
+        </div>
+        "#,
+        pending_appointments, low_stock
     );
 
     Html(html)

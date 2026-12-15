@@ -204,3 +204,22 @@ table button:hover {
 .logout-btn:hover {
     background-color: rgba(252, 129, 129, 0.1);
 }
+
+.stat-card {
+    background-color: white;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    border: 1px solid #edf2f7;
+    transition: transform 0.2s;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+}
+
+.stat-card h3 {
+    font-size: 0.9rem;
+    color: #718096;
+    font-weight: normal;
+}
