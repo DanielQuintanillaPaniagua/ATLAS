@@ -185,6 +185,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/finance", get(finance_page))
         .route("/settings", get(settings_page))
         .route("/api/notifications", get(api::dashboard::get_notifications))
+        .route(
+            "/api/patients/:id/export-pdf",
+            get(api::patients::export_patient_pdf),
+        )
         // Servir archivos estáticos (CSS, imágenes)
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);

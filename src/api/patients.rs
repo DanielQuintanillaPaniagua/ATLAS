@@ -7,7 +7,8 @@ use serde::Deserialize;
 use sqlx::SqlitePool;
 
 use crate::patients::repository;
-
+use axum::http::header;
+use printpdf::*;
 #[derive(Deserialize)]
 pub struct NewPatientForm {
     pub name: String,
@@ -173,6 +174,10 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
                         <button type='submit' class='btn-primary' style='padding: 0.5rem;'>Vincular</button>
                     </form>
                 </div>
+                <a href="/api/patients/{}/export-pdf" 
+   style="display: inline-block; margin-top: 0.5rem; padding: 0.5rem 1rem; background-color: #3182ce; color: white; border-radius: 6px; text-decoration: none; font-size: 0.9rem;">
+    📄 Exportar Ficha PDF
+</a>
                 "#,
                 patient.name,
                 species_name,
@@ -182,7 +187,8 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
                 sexo,
                 patient.weight.unwrap_or(0.0),
                 patient.id,
-                client_options
+                client_options,
+                patient.id
             );
             Html(html)
         }
@@ -210,4 +216,177 @@ pub async fn link_owner(
             (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
         }
     }
+}
+/// Endpoint GET /api/patients/:id/export-pdf
+/// Genera un PDF con la ficha clínica del paciente.
+pub async fn export_patient_pdf(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+) -> Response {
+    let patient_id = id;
+
+    // Buscar datos del paciente
+    let patient = sqlx::query!(
+        "SELECT name, species_id, breed, sex, weight, created_at FROM patients WHERE id = ?",
+        patient_id
+    )
+    .fetch_one(&pool)
+    .await;
+
+    let patient = match patient {
+        Ok(p) => p,
+        Err(_) => return (StatusCode::NOT_FOUND, "Paciente no encontrado").into_response(),
+    };
+
+    // Buscar historial de consultas
+    let consultations = sqlx::query!(
+        "SELECT consultation_date, reason, diagnosis, weight FROM consultations WHERE patient_id = ? ORDER BY consultation_date DESC",
+        patient_id
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
+
+    // Construir el PDF
+    let mut doc = PdfDocument::new(&format!("Ficha Clínica - {}", patient.name));
+
+    let mut ops = Vec::new();
+
+    // Título
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(270.0)),
+    });
+    ops.push(Op::SetFont {
+        font: PdfFontHandle::Builtin(BuiltinFont::HelveticaBold),
+        size: Pt(18.0),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(format!("Ficha Clínica: {}", patient.name))],
+    });
+    ops.push(Op::EndTextSection);
+
+    // Datos del paciente
+    let species = if patient.species_id == "sp_dog" {
+        "Perro"
+    } else {
+        "Gato"
+    };
+    let sexo = if patient.sex.as_deref() == Some("M") {
+        "Macho"
+    } else {
+        "Hembra"
+    };
+    let breed = patient.breed.unwrap_or_else(|| "-".to_string());
+    let weight = patient.weight.unwrap_or(0.0);
+
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(255.0)),
+    });
+    ops.push(Op::SetFont {
+        font: PdfFontHandle::Builtin(BuiltinFont::Helvetica),
+        size: Pt(11.0),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(format!(
+            "Especie: {} | Raza: {} | Sexo: {} | Peso: {:.1} kg",
+            species, breed, sexo, weight
+        ))],
+    });
+    ops.push(Op::EndTextSection);
+
+    // Línea separadora
+    ops.push(Op::SetOutlineColor {
+        col: Color::Rgb(Rgb::new(0.8, 0.8, 0.8, None)),
+    });
+    ops.push(Op::SetOutlineThickness { pt: Pt(0.5) });
+    ops.push(Op::DrawLine {
+        line: Line {
+            points: vec![
+                LinePoint {
+                    p: Point::new(Mm(20.0), Mm(248.0)),
+                    bezier: false,
+                },
+                LinePoint {
+                    p: Point::new(Mm(190.0), Mm(248.0)),
+                    bezier: false,
+                },
+            ],
+            is_closed: false,
+        },
+    });
+
+    // Historial de consultas
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(240.0)),
+    });
+    ops.push(Op::SetFont {
+        font: PdfFontHandle::Builtin(BuiltinFont::HelveticaBold),
+        size: Pt(13.0),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text("Historial de Consultas".to_string())],
+    });
+    ops.push(Op::EndTextSection);
+
+    let mut y = 230.0;
+    if consultations.is_empty() {
+        ops.push(Op::StartTextSection);
+        ops.push(Op::SetTextCursor {
+            pos: Point::new(Mm(20.0), Mm(y)),
+        });
+        ops.push(Op::SetFont {
+            font: PdfFontHandle::Builtin(BuiltinFont::Helvetica),
+            size: Pt(10.0),
+        });
+        ops.push(Op::ShowText {
+            items: vec![TextItem::Text("Sin consultas registradas.".to_string())],
+        });
+        ops.push(Op::EndTextSection);
+    } else {
+        for c in consultations {
+            if y < 30.0 {
+                break; // Evitar salir de la página
+            }
+            let diag = c.diagnosis.unwrap_or_else(|| "-".to_string());
+            let fecha = &c.consultation_date[..10]; // Solo la fecha (YYYY-MM-DD)
+
+            ops.push(Op::StartTextSection);
+            ops.push(Op::SetTextCursor {
+                pos: Point::new(Mm(20.0), Mm(y)),
+            });
+            ops.push(Op::SetFont {
+                font: PdfFontHandle::Builtin(BuiltinFont::Helvetica),
+                size: Pt(10.0),
+            });
+            ops.push(Op::ShowText {
+                items: vec![TextItem::Text(format!(
+                    "{} - Motivo: {} | Diagnóstico: {}",
+                    fecha, c.reason, diag
+                ))],
+            });
+            ops.push(Op::EndTextSection);
+            y -= 8.0;
+        }
+    }
+
+    let page = PdfPage::new(Mm(210.0), Mm(297.0), ops);
+    let mut warnings = Vec::new();
+    let pdf_bytes = doc
+        .with_pages(vec![page])
+        .save(&PdfSaveOptions::default(), &mut warnings);
+
+    // 4. Devolver el PDF como respuesta
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/pdf")],
+        [(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"ficha_{}.pdf\"", patient.name),
+        )],
+        pdf_bytes,
+    )
+        .into_response()
 }

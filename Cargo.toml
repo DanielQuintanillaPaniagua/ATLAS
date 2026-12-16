@@ -23,3 +23,5 @@ askama_axum = "0.4"
 axum = "0.7"
 axum-extra = { version = "0.9", features = ["cookie"] }
 tower-http = { version = "0.5", features = ["fs"] }
+#PDF
+printpdf = "0.13"
