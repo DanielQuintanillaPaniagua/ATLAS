@@ -1,1 +1,11 @@
-pub mod database;
+pub mod appointments;
+pub mod auth;
+pub mod auth_middleware;
+pub mod clients;
+pub mod consultations;
+pub mod dashboard;
+pub mod finance;
+pub mod inventory;
+pub mod patients;
+pub mod rate_limit;
+pub mod users;
