@@ -120,3 +120,38 @@ pub async fn logout(jar: CookieJar) -> Response {
     )
         .into_response()
 }
+/// Endpoint GET /api/me
+/// Devuelve el nombre del usuario autenticado.
+pub async fn get_me(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
+    let token = match jar.get("session_token") {
+        Some(c) => c.value().to_string(),
+        None => return (StatusCode::UNAUTHORIZED, "No autenticado").into_response(),
+    };
+
+    let user = sqlx::query!(
+        r#"
+        SELECT u.full_name, u.role FROM users u
+        INNER JOIN sessions s ON s.user_id = u.id
+        WHERE s.token = ?
+        "#,
+        token
+    )
+    .fetch_optional(&pool)
+    .await;
+
+    match user {
+        Ok(Some(u)) => {
+            let html = format!(
+                "<p>{}</p><span>{}</span>",
+                u.full_name,
+                if u.role == "admin" {
+                    "Administrador"
+                } else {
+                    "Veterinario"
+                }
+            );
+            Html(html).into_response()
+        }
+        _ => (StatusCode::UNAUTHORIZED, "Sesión inválida").into_response(),
+    }
+}

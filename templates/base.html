@@ -30,7 +30,7 @@
         </nav>
         <div class="user-profile">
             <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
-            <div class="user-info">
+            <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
                 <p>Dr. Daniel Q.</p>
                 <span>Veterinario</span>
             </div>

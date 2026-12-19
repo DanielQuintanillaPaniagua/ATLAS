@@ -158,7 +158,8 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let public_routes = Router::new()
         .route("/", get(api::auth::index))
         .route("/api/login", post(api::auth::login))
-        .route("/logout", get(api::auth::logout));
+        .route("/logout", get(api::auth::logout))
+        .route("/api/me", get(api::auth::get_me));
     // --- RUTAS PROTEGIDAS (requieren sesión) ---
     let protected_routes = Router::new()
         .route("/dashboard", get(api::auth::get_dashboard))
