@@ -148,6 +148,9 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Ok(_) => println!("  ✅ Organización y Admin vinculados exitosamente."),
         Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
     }
+    sqlx::query!("UPDATE users SET role = 'admin' WHERE username = 'admin'")
+        .execute(&pool)
+        .await?;
 
     let org_id_query = sqlx::query!("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
@@ -207,11 +210,12 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/users", post(api::users::create_user))
         .route("/users", get(users_page));
     // --- UNIR RUTAS ---
+
     let app = public_routes
         .merge(protected_routes)
+        .layer(middleware::from_fn(api::rate_limit::rate_limit))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool);
-
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 

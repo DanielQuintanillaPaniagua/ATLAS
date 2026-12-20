@@ -46,3 +46,22 @@ pub fn require_role(user: &User, allowed: &[&str]) -> Result<(), (StatusCode, &'
         Err((StatusCode::FORBIDDEN, "No tienes permiso para esta accion"))
     }
 }
+/// Obtiene el usuario desde la cookie de sesión.
+/// Devuelve None si no hay sesión válida.
+pub async fn get_user_from_cookie(
+    pool: &SqlitePool,
+    jar: &CookieJar,
+) -> Option<crate::identity::model::User> {
+    let token = jar.get("session_token")?.value().to_string();
+    sqlx::query_as::<_, crate::identity::model::User>(
+        r#"
+        SELECT u.* FROM users u
+        INNER JOIN sessions s ON s.user_id = u.id
+        WHERE s.token = ?
+        "#,
+    )
+    .bind(&token)
+    .fetch_optional(pool)
+    .await
+    .ok()?
+}

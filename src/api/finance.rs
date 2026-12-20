@@ -3,9 +3,11 @@ use axum::{
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
+use axum_extra::extract::cookie::CookieJar;
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::get_user_from_cookie;
 use crate::finance::repository;
 
 #[derive(Deserialize)]
@@ -15,7 +17,16 @@ pub struct NewInvoiceForm {
 }
 
 /// Endpoint GET /api/finance
-pub async fn list_invoices_html(State(pool): State<SqlitePool>) -> Html<String> {
+pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
+    // Verificar rol
+    let user = match get_user_from_cookie(&pool, &jar).await {
+        Some(u) => u,
+        None => return (StatusCode::UNAUTHORIZED, "No autenticado").into_response(),
+    };
+    if !["admin", "vet"].contains(&user.role.as_str()) {
+        return (StatusCode::FORBIDDEN, "No tienes acceso a finanzas").into_response();
+    }
+
     let invoices = sqlx::query!(
         r#"
         SELECT i.id, i.amount, i.status, i.created_at, c.full_name as client_name
@@ -62,7 +73,7 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>) -> Html<String> 
     }
     html.push_str("</tbody></table>");
 
-    // --- TRUCO OOB: Inyectar clientes para el desplegable ---
+    // OOB: clientes para el desplegable
     let clients = sqlx::query!("SELECT id, full_name FROM clients")
         .fetch_all(&pool)
         .await
@@ -80,14 +91,27 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>) -> Html<String> 
         options
     ));
 
-    Html(html)
+    Html(html).into_response()
 }
 
 /// Endpoint POST /api/finance
 pub async fn create_invoice(
     State(pool): State<SqlitePool>,
+    jar: CookieJar,
     Form(payload): Form<NewInvoiceForm>,
 ) -> Response {
+    let user = match get_user_from_cookie(&pool, &jar).await {
+        Some(u) => u,
+        None => return (StatusCode::UNAUTHORIZED, "No autenticado").into_response(),
+    };
+    if !["admin", "vet"].contains(&user.role.as_str()) {
+        return (
+            StatusCode::FORBIDDEN,
+            "No tienes permiso para crear facturas",
+        )
+            .into_response();
+    }
+
     let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
         .await;
@@ -104,7 +128,6 @@ pub async fn create_invoice(
     };
 
     let amount = payload.amount.parse::<f64>().unwrap_or(0.0);
-
     let result = repository::create_invoice(&pool, &org_id, &payload.client_id, amount).await;
 
     match result {
