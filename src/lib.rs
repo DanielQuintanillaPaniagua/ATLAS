@@ -162,6 +162,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/", get(api::auth::index))
         .route("/api/login", post(api::auth::login))
         .route("/logout", get(api::auth::logout))
+        .route("/api/nav", get(api::auth_middleware::get_nav))
         .route("/api/me", get(api::auth::get_me));
     // --- RUTAS PROTEGIDAS (requieren sesión) ---
     let protected_routes = Router::new()
@@ -208,6 +209,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/finance", post(api::finance::create_invoice))
         .route("/api/users", get(api::users::list_users))
         .route("/api/users", post(api::users::create_user))
+        .route(
+            "/api/finance/:id/export-pdf",
+            get(api::finance::export_invoice_pdf),
+        )
         .route("/users", get(users_page));
     // --- UNIR RUTAS ---
 

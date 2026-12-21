@@ -17,22 +17,17 @@
             <img src="/img/logo-atlas.png" alt="ATLAS Logo">
             <div class="tagline">Cuidamos lo que más importa</div>
         </div>
-        <nav class="nav-menu">
-            <!-- Usamos un bloque dinámico para marcar el botón activo -->
-            {% block nav_inicio %}<a href="/dashboard" class="nav-item">Inicio</a>{% endblock %}
-            {% block nav_pacientes %}<a href="/patients" class="nav-item">Pacientes</a>{% endblock %}
-            {% block nav_clientes %}<a href="/clients" class="nav-item">Dueños</a>{% endblock %}
-            {% block nav_consultas %}<a href="/consultations" class="nav-item">Consultas</a>{% endblock %}
-            {% block nav_agenda %}<a href="/appointments" class="nav-item">Agenda</a>{% endblock %}
-            {% block nav_inventario %}<a href="/inventory" class="nav-item">Inventario</a>{% endblock %}
-            {% block nav_finanzas %}<a href="/finance" class="nav-item">Finanzas</a>{% endblock %}
-            {% block nav_usuaris %} <a href="/users" class="nav-item">usuarios</a>{% endblock %}
+
+        <!-- Menú dinámico según rol -->
+        <nav class="nav-menu" hx-get="/api/nav" hx-trigger="load" hx-swap="innerHTML">
+            <p>Cargando menú...</p>
         </nav>
+
         <div class="user-profile">
             <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
             <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
-                <p>Dr. Daniel Q.</p>
-                <span>Veterinario</span>
+                <p>Cargando...</p>
+                <span>...</span>
             </div>
         </div>
         <a href="/logout" class="logout-btn">Cerrar sesión</a>
@@ -43,7 +38,6 @@
             <input type="text" class="search-bar" placeholder="Buscar...">
         </header>
         <div class="dashboard-content">
-            <!-- Aquí se inyectará el contenido específico de cada página -->
             {% block content %}{% endblock %}
         </div>
     </main>
