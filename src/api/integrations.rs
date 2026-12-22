@@ -114,3 +114,41 @@ pub async fn create_appointment_from_bot(
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response(),
     }
 }
+use axum::extract::Query;
+
+#[derive(Deserialize)]
+pub struct AvailabilityQuery {
+    pub scheduled_start: String,
+}
+
+/// Endpoint GET /api/integrations/availability?start=2026-12-26T10:00
+/// Devuelve si hay disponibilidad a esa hora.
+pub async fn check_availability(
+    State(pool): State<SqlitePool>,
+    headers: HeaderMap,
+    Query(query): Query<AvailabilityQuery>,
+) -> Response {
+    // Verificar API Key (opcional, pero recomendado)
+    let api_key = headers
+        .get("x-api-key")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if api_key != "atlas_secret_key_12345" {
+        return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
+    }
+
+    // Contar citas a esa misma hora
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM appointments WHERE scheduled_start = ? AND status != 'cancelled'",
+    )
+    .bind(&query.scheduled_start)
+    .fetch_one(&pool)
+    .await
+    .unwrap_or(0);
+
+    if count == 0 {
+        (StatusCode::OK, "Disponible").into_response()
+    } else {
+        (StatusCode::OK, "Ocupado").into_response()
+    }
+}
