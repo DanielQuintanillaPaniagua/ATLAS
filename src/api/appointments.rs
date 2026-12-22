@@ -36,7 +36,7 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
         .unwrap_or_default();
 
     let mut html = String::from(
-        "<table class='appointment-table'><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>",
+        "<table class='appointment-table'><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>",
     );
 
     if appointments.is_empty() {
@@ -50,16 +50,32 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
             } else {
                 ("status-completed", "Completada")
             };
-
             html.push_str(&format!(
-                r#"<tr>
-                    <td><strong>{}</strong></td>
-                    <td>{}</td>
-                    <td>{}</td>
-                    <td><span class='{}'>{}</span></td>
-                </tr>"#,
-                a.scheduled_start, a.patient_name, a.reason, status_class, status_text
-            ));
+    r#"<tr>
+        <td><strong>{}</strong></td>
+        <td>{}</td>
+        <td>{}</td>
+        <td><span class='{}'>{}</span></td>
+        <td>
+            <button hx-post="/api/appointments/{}/complete" 
+                    hx-trigger="click" 
+                    hx-swap="none" 
+                    hx-on::after-request="location.reload()"
+                    style="background:#38a169; color:white; border:none; border-radius:4px; padding:0.3rem 0.6rem; cursor:pointer; font-size:0.8rem;">
+                ✅ Completar
+            </button>
+            <button hx-post="/api/appointments/{}/status" 
+                    hx-vals='{{"status":"cancelled"}}' 
+                    hx-trigger="click" 
+                    hx-swap="none"
+                    hx-on::after-request="location.reload()"
+                    style="background:#e53e3e; color:white; border:none; border-radius:4px; padding:0.3rem 0.6rem; cursor:pointer; font-size:0.8rem;">
+                ❌ Cancelar
+            </button>
+        </td>
+    </tr>"#,
+    a.scheduled_start, a.patient_name, a.reason, status_class, status_text, a.id, a.id
+));
         }
     }
     html.push_str("</tbody></table>");
@@ -116,4 +132,87 @@ pub async fn create_appointment(
             (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
         }
     }
+}
+use axum::extract::Path;
+
+#[derive(Deserialize)]
+pub struct UpdateStatusForm {
+    pub status: String,
+}
+
+/// Endpoint POST /api/appointments/:id/status
+pub async fn update_appointment_status(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+    Form(payload): Form<UpdateStatusForm>,
+) -> Response {
+    let result = sqlx::query!(
+        "UPDATE appointments SET status = ? WHERE id = ?",
+        payload.status,
+        id
+    )
+    .execute(&pool)
+    .await;
+
+    match result {
+        Ok(_) => (StatusCode::OK, [("HX-Trigger", "appointmentUpdated")]).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response(),
+    }
+}
+/// Endpoint POST /api/appointments/:id/complete
+/// Marca la cita como completada y crea una consulta médica.
+pub async fn complete_appointment(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+) -> Response {
+    // 1. Obtener datos de la cita
+    let appt = sqlx::query!(
+        "SELECT patient_id, reason FROM appointments WHERE id = ?",
+        id
+    )
+    .fetch_one(&pool)
+    .await;
+
+    let appt = match appt {
+        Ok(a) => a,
+        Err(_) => return (StatusCode::NOT_FOUND, "Cita no encontrada").into_response(),
+    };
+
+    // 2. Obtener org_id y vet_id
+    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
+        .fetch_one(&pool)
+        .await;
+    let org_id = org_row.map(|r| r.id).unwrap_or_default();
+
+    let vet_row = sqlx::query!("SELECT id FROM users WHERE username = 'admin'")
+        .fetch_one(&pool)
+        .await;
+    let vet_id = vet_row.map(|r| r.id).unwrap_or_default();
+
+    // 3. Crear la consulta médica
+    let consult_result = crate::consultations::repository::create_consultation(
+        &pool,
+        &org_id,
+        &appt.patient_id,
+        &vet_id,
+        &appt.reason,
+        None,
+        None,
+        None,
+    )
+    .await;
+
+    if consult_result.is_err() {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "Error al crear consulta").into_response();
+    }
+
+    // 4. Marcar la cita como completada
+    let _ = sqlx::query!(
+        "UPDATE appointments SET status = 'completed' WHERE id = ?",
+        id
+    )
+    .execute(&pool)
+    .await;
+
+    (StatusCode::OK, [("HX-Trigger", "appointmentCompleted")]).into_response()
 }
