@@ -11,6 +11,7 @@ pub struct AppConfig {
     pub app: AppSection,
     pub server: ServerSection,
     pub database: DatabaseSection,
+    pub integrations: IntegrationsSection,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -110,5 +111,18 @@ mod tests {
     #[test]
     fn config_file_constant_is_correct() {
         assert_eq!(CONFIG_FILE, "config.toml");
+    }
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct IntegrationsSection {
+    pub api_key: String,
+}
+
+impl Default for IntegrationsSection {
+    fn default() -> Self {
+        Self {
+            api_key: "cambia_esta_clave".to_string(),
+        }
     }
 }

@@ -5,6 +5,7 @@ pub mod clients;
 pub mod consultations;
 pub mod dashboard;
 pub mod finance;
+pub mod integrations;
 pub mod inventory;
 pub mod patients;
 pub mod rate_limit;
