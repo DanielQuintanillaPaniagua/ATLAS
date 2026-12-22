@@ -225,6 +225,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "/api/appointments/:id/complete",
             post(api::appointments::complete_appointment),
         )
+        .route(
+            "/api/finance/report-pdf",
+            get(api::finance::export_report_pdf),
+        )
         .route("/users", get(users_page));
     // --- UNIR RUTAS ---
 

@@ -252,3 +252,98 @@ pub async fn export_invoice_pdf(
     )
         .into_response()
 }
+
+/// Endpoint GET /api/finance/report-pdf
+/// Genera un PDF con el resumen de ingresos del mes.
+pub async fn export_report_pdf(State(pool): State<SqlitePool>) -> Response {
+    // 1. Obtener datos
+    let total_invoices: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM invoices")
+        .fetch_one(&pool)
+        .await
+        .unwrap_or(0);
+
+    let total_amount: f64 = sqlx::query_scalar("SELECT COALESCE(SUM(amount), 0.0) FROM invoices")
+        .fetch_one(&pool)
+        .await
+        .unwrap_or(0.0);
+
+    let pending_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM invoices WHERE status = 'pending'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    // 2. Construir PDF
+    let mut doc = PdfDocument::new("Reporte de Ingresos");
+    let mut ops = Vec::new();
+
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(270.0)),
+    });
+    ops.push(Op::SetFont {
+        font: PdfFontHandle::Builtin(BuiltinFont::HelveticaBold),
+        size: Pt(18.0),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text("Reporte de Ingresos - ATLAS".to_string())],
+    });
+    ops.push(Op::EndTextSection);
+
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(250.0)),
+    });
+    ops.push(Op::SetFont {
+        font: PdfFontHandle::Builtin(BuiltinFont::Helvetica),
+        size: Pt(12.0),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(format!(
+            "Total facturas: {}",
+            total_invoices
+        ))],
+    });
+    ops.push(Op::EndTextSection);
+
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(240.0)),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(format!(
+            "Total ingresos: ${:.2}",
+            total_amount
+        ))],
+    });
+    ops.push(Op::EndTextSection);
+
+    ops.push(Op::StartTextSection);
+    ops.push(Op::SetTextCursor {
+        pos: Point::new(Mm(20.0), Mm(230.0)),
+    });
+    ops.push(Op::ShowText {
+        items: vec![TextItem::Text(format!(
+            "Facturas pendientes: {}",
+            pending_count
+        ))],
+    });
+    ops.push(Op::EndTextSection);
+
+    let page = PdfPage::new(Mm(210.0), Mm(297.0), ops);
+    let mut warnings = Vec::new();
+    let pdf_bytes = doc
+        .with_pages(vec![page])
+        .save(&PdfSaveOptions::default(), &mut warnings);
+
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/pdf")],
+        [(
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"reporte_ingresos.pdf\"",
+        )],
+        pdf_bytes,
+    )
+        .into_response()
+}
