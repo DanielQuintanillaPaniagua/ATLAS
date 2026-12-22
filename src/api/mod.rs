@@ -8,4 +8,5 @@ pub mod finance;
 pub mod inventory;
 pub mod patients;
 pub mod rate_limit;
+pub mod settings;
 pub mod users;

@@ -6,18 +6,29 @@
 <h1>Configuración</h1>
 <p>Ajusta los parámetros de tu clínica</p>
 
-<div style="background: white; padding: 2rem; border-radius: 8px; max-width: 600px; margin-top: 2rem;">
-    <h3>Perfil de Usuario</h3>
-    <p><strong>Nombre:</strong> Dr. Daniel Q.</p>
-    <p><strong>Rol:</strong> Veterinario / Administrador</p>
+<div style="display: flex; gap: 2rem; margin-top: 2rem;">
+    <!-- Panel Izquierdo: Cambiar contraseña -->
+    <div class="split-left" style="flex: 1;">
+        <h3>Cambiar Contraseña</h3>
+        <form hx-post="/api/settings/password" hx-swap="none" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Contraseña Actual</label>
+                <input type="password" name="current_password" required>
+            </div>
+            <div class="form-group">
+                <label>Nueva Contraseña</label>
+                <input type="password" name="new_password" required minlength="6">
+            </div>
+            <button type="submit" class="btn-primary">Actualizar Contraseña</button>
+        </form>
+    </div>
 
-    <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0;">
-
-    <h3>Acciones</h3>
-    <p style="color: #718096; font-size: 0.9rem;">Cierra sesión si necesitas cambiar de usuario.</p>
-    <a href="/logout" class="btn-primary"
-        style="display: inline-block; width: auto; margin-top: 1rem; text-decoration: none; background-color: #e53e3e;">
-        Cerrar Sesión
-    </a>
+    <!-- Panel Derecho: Info de la Clínica -->
+    <div class="split-left" style="flex: 1;">
+        <h3>Información de la Clínica</h3>
+        <div id="clinic-info" hx-get="/api/settings/clinic" hx-trigger="load" hx-swap="innerHTML">
+            <p>Cargando información...</p>
+        </div>
+    </div>
 </div>
 {% endblock %}

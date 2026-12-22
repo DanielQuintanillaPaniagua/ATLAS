@@ -208,7 +208,11 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/finance", get(api::finance::list_invoices_html))
         .route("/api/finance", post(api::finance::create_invoice))
         .route("/api/users", get(api::users::list_users))
-        .route("/api/users", post(api::users::create_user))
+        .route(
+            "/api/settings/password",
+            post(api::settings::change_password),
+        )
+        .route("/api/settings/clinic", get(api::settings::get_clinic_info))
         .route(
             "/api/finance/:id/export-pdf",
             get(api::finance::export_invoice_pdf),
