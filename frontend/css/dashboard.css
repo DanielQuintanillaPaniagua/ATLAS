@@ -223,3 +223,48 @@ table button:hover {
     color: #718096;
     font-weight: normal;
 }
+
+/* Ajustar las tarjetas de estadísticas para que quepan en una pantalla */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Contenedor de los gráficos (2 columnas, no 3) */
+.charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+/* Ajustar las tarjetas de gráficos */
+.chart-card {
+    background: white;
+    padding: 1.25rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+}
+
+/* Reducir el tamaño de los números en las tarjetas de gráficos */
+.chart-card .number {
+    font-size: 1.5rem;
+}
+
+/* Hacer las barras más compactas */
+.chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 120px;
+    margin-top: 0.75rem;
+}
+
+.chart-bars>div {
+    flex: 1;
+    background: #3182ce;
+    border-radius: 4px 4px 0 0;
+}

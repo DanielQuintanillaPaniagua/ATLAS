@@ -28,6 +28,25 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
         .await
         .unwrap_or(0.0);
 
+    // 5. Datos para los gráficos
+    let perros: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE species_id = 'sp_dog'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    let gatos: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE species_id = 'sp_cat'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
+
+    let total_consultas: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM consultations")
+        .fetch_one(&pool)
+        .await
+        .unwrap_or(0);
+
+    // 6. Generar el HTML con las tarjetas y los gráficos
     let html = format!(
         r#"
         <div class="stat-card" style="border-left: 4px solid #3182ce;">
@@ -62,12 +81,58 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
             <div class="number">${:.2}</div>
             <div style="color: #38a169; font-size: 0.8rem;">↑ +15%</div>
         </div>
+
+                <!-- GRÁFICOS -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3 style="margin-bottom: 0.5rem; color: #1a233a; font-size: 1rem;">Consultas por mes</h3>
+                <div class="chart-bars">
+                    <div style="height: 60%;"></div>
+                    <div style="height: 80%;"></div>
+                    <div style="height: 40%;"></div>
+                    <div style="height: 90%;"></div>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3 style="margin-bottom: 0.5rem; color: #1a233a; font-size: 1rem;">Distribución por especie</h3>
+                <div style="display: flex; gap: 1.5rem; margin-top: 0.5rem; justify-content: center;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 1.5rem;">🐾</div>
+                        <div style="font-size: 1.2rem; font-weight: bold;">{}</div>
+                        <div style="color: #718096; font-size: 0.8rem;">Perros</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 1.5rem;">🐱</div>
+                        <div style="font-size: 1.2rem; font-weight: bold;">{}</div>
+                        <div style="color: #718096; font-size: 0.8rem;">Gatos</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 1.5rem;">🩺</div>
+                        <div style="font-size: 1.2rem; font-weight: bold;">{}</div>
+                        <div style="color: #718096; font-size: 0.8rem;">Consultas</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+            <div style="flex: 1; background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                <h3 style="margin-bottom: 1rem; color: #1a233a;">Resumen financiero</h3>
+                <p style="color: #718096; font-size: 0.9rem;">Ingresos totales:</p>
+                <p style="font-size: 1.8rem; font-weight: bold; color: #38a169;">${:.2}</p>
+            </div>
+        </div>
         "#,
-        total_patients, appointments_today, total_products, total_income
+        total_patients,
+        appointments_today,
+        total_products,
+        total_income,
+        perros,
+        gatos,
+        total_consultas,
+        total_income
     );
 
     Html(html)
-} // <-- AQUÍ SE CIERRA get_stats
+}
 
 /// Endpoint GET /api/notifications
 pub async fn get_notifications(State(pool): State<SqlitePool>) -> Html<String> {
