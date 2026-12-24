@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS - {% block title %}Dashboard{% endblock %}</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/patients.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <img src="/img/logo-atlas.png" alt="ATLAS Logo">
+            <div class="tagline">Cuidamos lo que más importa</div>
+        </div>
+
+        <!-- Menú dinámico según rol -->
+        <nav class="nav-menu" hx-get="/api/nav" hx-trigger="load" hx-swap="innerHTML">
+            <p>Cargando menú...</p>
+        </nav>
+
+        <div class="user-profile">
+            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
+            <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
+                <p>Cargando...</p>
+                <span>...</span>
+            </div>
+        </div>
+        <a href="/logout" class="logout-btn">Cerrar sesión</a>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <input type="text" class="search-bar" placeholder="Buscar...">
+        </header>
+        <div class="dashboard-content">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+</body>
+
+</html>

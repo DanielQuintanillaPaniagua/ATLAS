@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración{% endblock %}
+
+{% block content %}
+<h1>Configuración</h1>
+<p>Ajusta los parámetros de tu clínica</p>
+
+<div style="display: flex; gap: 2rem; margin-top: 2rem;">
+    <!-- Panel Izquierdo: Cambiar contraseña -->
+    <div class="split-left" style="flex: 1;">
+        <h3>Cambiar Contraseña</h3>
+        <form hx-post="/api/settings/password" hx-swap="none" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Contraseña Actual</label>
+                <input type="password" name="current_password" required>
+            </div>
+            <div class="form-group">
+                <label>Nueva Contraseña</label>
+                <input type="password" name="new_password" required minlength="6">
+            </div>
+            <button type="submit" class="btn-primary">Actualizar Contraseña</button>
+        </form>
+    </div>
+
+    <!-- Panel Derecho: Info de la Clínica -->
+    <div class="split-left" style="flex: 1;">
+        <h3>Información de la Clínica</h3>
+        <div id="clinic-info" hx-get="/api/settings/clinic" hx-trigger="load" hx-swap="innerHTML">
+            <p>Cargando información...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

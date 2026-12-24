@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATLAS - Dashboard</title>
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <img src="/img/logo-atlas.png" alt="ATLAS Logo">
+            <div class="tagline">Cuidamos lo que más importa</div>
+        </div>
+
+        <!-- Menú dinámico según rol -->
+        <nav class="nav-menu" hx-get="/api/nav" hx-trigger="load" hx-swap="innerHTML">
+            <p>Cargando menú...</p>
+        </nav>
+
+        <div class="user-profile">
+            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
+            <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
+                <p>Cargando...</p>
+                <span>...</span>
+            </div>
+        </div>
+        <a href="/logout" class="logout-btn" style="margin-top: 10px;">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                style="width: 16px; height: 16px; margin-right: 8px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                </path>
+            </svg>
+            Cerrar sesión
+        </a>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <input type="text" class="search-bar" placeholder="Buscar pacientes, dueños...">
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <span style="cursor: pointer;" hx-get="/api/notifications" hx-target="#notification-panel"
+                    hx-swap="innerHTML">🔔</span>
+                <a href="/settings" style="text-decoration: none; color: inherit;">⚙️</a>
+            </div>
+        </header>
+
+        <!-- Contenedor flotante para las notificaciones -->
+        <div id="notification-panel" style="position: absolute; top: 60px; right: 20px; z-index: 1000;"></div>
+
+        <div class="dashboard-content">
+            <h1>Bienvenido de vuelta, Dr. Daniel</h1>
+            <p>Aquí está el resumen de tu clínica hoy.</p>
+
+            <div class="stats-grid" hx-get="/api/dashboard/stats" hx-trigger="load" hx-swap="innerHTML">
+                <p>Cargando datos...</p>
+            </div>
+        </div>
+    </main>
+
+</body>
+
+</html>

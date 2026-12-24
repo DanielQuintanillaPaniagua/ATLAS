@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Pacientes{% endblock %}
+
+{% block nav_pacientes %}
+<a href="/patients" class="nav-item active">Pacientes</a>
+{% endblock %}
+
+{% block content %}
+<h1>Pacientes</h1>
+<p>Gestiona la información de tus pacientes</p>
+
+<div class="split-layout">
+    <div class="split-left">
+        <h2 class="form-title">Nuevo Paciente</h2>
+        <form hx-post="/api/patients" hx-on::after-request="this.reset()">
+            <div class="form-group">
+                <label>Nombre</label>
+                <input type="text" name="name" required>
+            </div>
+            <div class="form-group">
+                <label>Especie</label>
+                <select name="species_id">
+                    <option value="sp_dog">Perro</option>
+                    <option value="sp_cat">Gato</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Raza</label>
+                <input type="text" name="breed">
+            </div>
+            <div class="form-group">
+                <label>Sexo</label>
+                <select name="sex">
+                    <option value="M">Macho</option>
+                    <option value="H">Hembra</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-primary">Guardar Paciente</button>
+        </form>
+    </div>
+
+    <div class="split-right">
+        <div id="patient-list" hx-get="/api/patients" hx-trigger="load, patientCreated from:body">
+            <p>Cargando pacientes...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver detalles -->
+<div id="myModal"
+    style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div
+        style="background: white; width: 500px; margin: 10% auto; padding: 20px; border-radius: 8px; position: relative;">
+        <span onclick="document.getElementById('myModal').style.display='none'"
+            style="position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 20px;">&times;</span>
+        <div id="modal-content">Cargando...</div>
+    </div>
+</div>
+
+<script>
+    document.body.addEventListener('htmx:afterOnLoad', function (evt) {
+        if (evt.detail.target.id === "modal-content") {
+            document.getElementById('myModal').style.display = 'block';
+        }
+    });
+</script>
+{% endblock %}
