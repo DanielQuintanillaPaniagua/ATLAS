@@ -1,0 +1,80 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT * FROM patients WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "organization_id",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "name",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "species_id",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "breed",
+        "ordinal": 4,
+        "type_info": "Text"
+      },
+      {
+        "name": "sex",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "birth_date",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "weight",
+        "ordinal": 7,
+        "type_info": "Float"
+      },
+      {
+        "name": "status",
+        "ordinal": 8,
+        "type_info": "Text"
+      },
+      {
+        "name": "created_at",
+        "ordinal": 9,
+        "type_info": "Text"
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 10,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "64efc8b24252fbaa9f42080a3c4510e28ee48b07f4cf2d4f5fe4f893abad6fc5"
+}

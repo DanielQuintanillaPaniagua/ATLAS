@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
@@ -47,7 +48,10 @@ pub async fn list_consultations_html(State(pool): State<SqlitePool>) -> Html<Str
                     <td>{}</td>
                     <td>{}</td>
                 </tr>"#,
-                c.consultation_date, c.patient_name, c.reason, diag
+                c.consultation_date,
+                escape(&c.patient_name),
+                escape(&c.reason),
+                escape(&diag)
             ));
         }
     }
@@ -61,7 +65,11 @@ pub async fn list_consultations_html(State(pool): State<SqlitePool>) -> Html<Str
 
     let mut options = String::new();
     for p in patients {
-        options.push_str(&format!("<option value='{}'>{}</option>", p.id, p.name));
+        options.push_str(&format!(
+            "<option value='{}'>{}</option>",
+            p.id,
+            escape(&p.name)
+        ));
     }
 
     html.push_str(&format!(

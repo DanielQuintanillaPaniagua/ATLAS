@@ -41,7 +41,7 @@
     </div>
 
     <div class="split-right">
-        <div id="patient-list" hx-get="/api/patients" hx-trigger="load, patientCreated from:body">
+        <div id="patient-list" hx-get="/api/patients" hx-trigger="load, patientCreated from:body, ownerLinked from:body">
             <p>Cargando pacientes...</p>
         </div>
     </div>

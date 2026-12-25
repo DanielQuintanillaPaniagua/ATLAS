@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO appointments (id, organization_id, patient_id, scheduled_start, reason) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "1af1262073f566a2941391e3d141b9958a19aa427086a05d20d676b42026ebaf"
+}

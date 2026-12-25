@@ -1,4 +1,4 @@
-﻿use crate::identity::model::User;
+use crate::identity::model::User;
 use axum::{
     extract::{Request, State},
     http::StatusCode,
@@ -23,7 +23,7 @@ pub async fn require_auth(
         r#"
         SELECT u.* FROM users u
         INNER JOIN sessions s ON s.user_id = u.id
-        WHERE s.token = ?
+        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
         "#,
     )
     .bind(&token)
@@ -57,7 +57,7 @@ pub async fn get_user_from_cookie(
         r#"
         SELECT u.* FROM users u
         INNER JOIN sessions s ON s.user_id = u.id
-        WHERE s.token = ?
+        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
         "#,
     )
     .bind(&token)
@@ -96,25 +96,4 @@ pub async fn get_nav(State(pool): State<SqlitePool>, jar: CookieJar) -> Response
     }
 
     Html(html).into_response()
-}
-/// Endpoint GET /api/settings/clinic
-pub async fn get_clinic_info(State(pool): State<SqlitePool>) -> Response {
-    let org = sqlx::query!("SELECT name, email, phone FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await;
-
-    match org {
-        Ok(o) => {
-            let html = format!(
-                "<p><strong>Nombre:</strong> {}</p>\
-                 <p><strong>Email:</strong> {}</p>\
-                 <p><strong>Teléfono:</strong> {}</p>",
-                o.name,
-                o.email.unwrap_or_else(|| "-".to_string()),
-                o.phone.unwrap_or_else(|| "-".to_string())
-            );
-            Html(html).into_response()
-        }
-        Err(_) => (StatusCode::NOT_FOUND, "No hay clínica registrada").into_response(),
-    }
 }

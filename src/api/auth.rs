@@ -1,9 +1,10 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
-use axum_extra::extract::cookie::{Cookie, CookieJar};
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
@@ -51,6 +52,7 @@ pub async fn login(
     let cookie = Cookie::build(("session_token", token))
         .path("/")
         .http_only(true)
+        .same_site(SameSite::Lax)
         .build();
 
     // 5. Redirigir a la ruta protegida del dashboard
@@ -73,9 +75,12 @@ pub async fn get_dashboard(State(pool): State<SqlitePool>, jar: CookieJar) -> Re
     };
 
     // 2. Verificar que el token exista en la BD
-    let session = sqlx::query!("SELECT id FROM sessions WHERE token = ?", token)
-        .fetch_optional(&pool)
-        .await;
+    let session = sqlx::query!(
+        "SELECT id FROM sessions WHERE token = ? AND datetime(expires_at) > datetime('now')",
+        token
+    )
+    .fetch_optional(&pool)
+    .await;
 
     match session {
         Ok(Some(_)) => {
@@ -100,18 +105,30 @@ pub async fn index(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
         None => return (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
     };
 
-    let session = sqlx::query!("SELECT id FROM sessions WHERE token = ?", token)
-        .fetch_optional(&pool)
-        .await;
+    let session = sqlx::query!(
+        "SELECT id FROM sessions WHERE token = ? AND datetime(expires_at) > datetime('now')",
+        token
+    )
+    .fetch_optional(&pool)
+    .await;
 
     match session {
         Ok(Some(_)) => (StatusCode::FOUND, [("Location", "/dashboard")]).into_response(),
         _ => (StatusCode::FOUND, [("Location", "/login.html")]).into_response(),
     }
 }
-pub async fn logout(jar: CookieJar) -> Response {
-    // Al remover la cookie, el navegador la elimina automáticamente
-    let updated_jar = jar.remove(Cookie::from("session_token"));
+pub async fn logout(State(pool): State<SqlitePool>, jar: CookieJar) -> Response {
+    // Borrar la sesión en el servidor: quitar la cookie no invalida el token.
+    if let Some(cookie) = jar.get("session_token") {
+        let deleted = sqlx::query("DELETE FROM sessions WHERE token = ?")
+            .bind(cookie.value())
+            .execute(&pool)
+            .await;
+        if deleted.is_err() {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "Error al cerrar sesión").into_response();
+        }
+    }
+    let updated_jar = jar.remove(Cookie::build("session_token").path("/"));
 
     (
         StatusCode::FOUND,
@@ -132,7 +149,7 @@ pub async fn get_me(State(pool): State<SqlitePool>, jar: CookieJar) -> Response 
         r#"
         SELECT u.full_name, u.role FROM users u
         INNER JOIN sessions s ON s.user_id = u.id
-        WHERE s.token = ?
+        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')
         "#,
         token
     )
@@ -143,11 +160,11 @@ pub async fn get_me(State(pool): State<SqlitePool>, jar: CookieJar) -> Response 
         Ok(Some(u)) => {
             let html = format!(
                 "<p>{}</p><span>{}</span>",
-                u.full_name,
-                if u.role == "admin" {
-                    "Administrador"
-                } else {
-                    "Veterinario"
+                escape(&u.full_name),
+                match u.role.as_str() {
+                    "admin" => "Administrador",
+                    "receptionist" => "Recepcionista",
+                    _ => "Veterinario",
                 }
             );
             Html(html).into_response()

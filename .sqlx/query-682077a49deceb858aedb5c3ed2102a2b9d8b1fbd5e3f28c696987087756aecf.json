@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT consultation_date, reason, diagnosis, weight FROM consultations WHERE patient_id = ? ORDER BY consultation_date DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "consultation_date",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "reason",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "diagnosis",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "weight",
+        "ordinal": 3,
+        "type_info": "Float"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "682077a49deceb858aedb5c3ed2102a2b9d8b1fbd5e3f28c696987087756aecf"
+}

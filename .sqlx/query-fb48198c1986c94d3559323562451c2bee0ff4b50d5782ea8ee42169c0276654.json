@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT patient_id, reason, status FROM appointments WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "patient_id",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "reason",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "status",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fb48198c1986c94d3559323562451c2bee0ff4b50d5782ea8ee42169c0276654"
+}

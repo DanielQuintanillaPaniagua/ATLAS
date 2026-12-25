@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT u.full_name, u.role FROM users u\n        INNER JOIN sessions s ON s.user_id = u.id\n        WHERE s.token = ? AND datetime(s.expires_at) > datetime('now')\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "full_name",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "role",
+        "ordinal": 1,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7ebc053d1ac3481561b8ad9068fa99bb9bd1edf61c42adbb1d48a8f21c806ac8"
+}

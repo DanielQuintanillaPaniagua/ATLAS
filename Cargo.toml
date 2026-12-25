@@ -25,3 +25,6 @@ axum-extra = { version = "0.9", features = ["cookie"] }
 tower-http = { version = "0.5", features = ["fs"] }
 #PDF
 printpdf = "0.13"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] } # probar rutas sin abrir un puerto

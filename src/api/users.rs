@@ -1,4 +1,5 @@
-﻿use argon2::{
+use crate::api::html::escape;
+use argon2::{
     Argon2,
     password_hash::{PasswordHasher, SaltString, rand_core::OsRng},
 };
@@ -43,7 +44,10 @@ pub async fn list_users(State(pool): State<SqlitePool>, jar: CookieJar) -> Respo
     for u in users {
         html.push_str(&format!(
             "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td><td>{}</td></tr>",
-            u.username, u.email, u.full_name, u.role
+            escape(&u.username),
+            escape(&u.email),
+            escape(&u.full_name),
+            escape(&u.role)
         ));
     }
     html.push_str("</tbody></table>");

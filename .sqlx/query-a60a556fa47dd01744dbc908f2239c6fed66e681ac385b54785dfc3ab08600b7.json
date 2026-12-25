@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT p.id, p.name, p.species_id, p.breed, p.sex, c.full_name as \"owner_name: Option<String>\"\n        FROM patients p\n        LEFT JOIN patient_owners po ON p.id = po.patient_id\n        LEFT JOIN clients c ON po.client_id = c.id\n        LIMIT 10\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "species_id",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "breed",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "sex",
+        "ordinal": 4,
+        "type_info": "Text"
+      },
+      {
+        "name": "owner_name: Option<String>",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a60a556fa47dd01744dbc908f2239c6fed66e681ac385b54785dfc3ab08600b7"
+}

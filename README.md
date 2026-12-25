@@ -18,7 +18,7 @@
   Pacientes, citas, consultas, inventario y facturación de una clínica veterinaria en un solo backend ligero.
 </p>
 
-> ⚠️ **Proyecto en desarrollo. No lo uses todavía con datos reales ni lo expongas a una red.** Varias páginas y endpoints responden sin iniciar sesión. Ver [Limitaciones](#-limitaciones).
+> ⚠️ **Proyecto en desarrollo. No lo uses todavía con datos reales ni lo expongas a una red.** Todavía falta endurecer la seguridad. Ver [Limitaciones](#-limitaciones).
 
 ---
 
@@ -70,18 +70,11 @@ Atlas sostiene el mundo. ATLAS quiere sostener el día a día de una clínica ve
 
 ## 🚀 Instalación
 
-Necesitas Rust 1.85 o superior. SQLx revisa las consultas al compilar, así que primero hay que crear una base de datos de desarrollo.
+Necesitas Rust 1.85 o superior. SQLx revisa las consultas al compilar; los datos para hacerlo sin base de datos están en `.sqlx/`, así que basta con `cargo run`.
 
 ```bash
 git clone https://github.com/DanielQuintanillaPaniagua/ATLAS.git
 cd ATLAS
-
-# Herramienta de SQLx (una sola vez)
-cargo install sqlx-cli --version "^0.7" --no-default-features --features sqlite
-
-export DATABASE_URL="sqlite://dev.db"     # PowerShell: $env:DATABASE_URL = "sqlite://dev.db"
-sqlx database create
-sqlx migrate run
 
 cargo run --release
 ```
@@ -169,8 +162,10 @@ Desde Docker, ATLAS se alcanza en `http://host.docker.internal:8080` (Docker Des
 
 ## 🧭 Limitaciones
 
-- **Falta proteger rutas.** El middleware `require_auth` existe pero no está aplicado. Sin sesión responden, entre otras, `/patients`, `/api/patients`, `/api/clients` y el reporte financiero en PDF.
-- **Clave fija en disponibilidad.** `GET /api/integrations/availability` usa una clave escrita en el código, no la de `config.toml`.
+- **Roles incompletos.** Solo finanzas y usuarios comprueban el rol.
+- **Sin protección CSRF completa.** La cookie usa `SameSite=Lax`, pero no hay token CSRF.
+- **Límite de peticiones débil.** Confía en el header `x-forwarded-for`, que el cliente puede falsificar.
+- **Una sola clínica.** Las consultas no filtran por organización.
 - **HTMX se carga desde unpkg.** La interfaz necesita Internet para funcionar por completo.
 - **Sin HTTPS.** Úsalo solo en el mismo equipo.
 
@@ -209,7 +204,7 @@ ATLAS/
 
 ## 🛠️ Desarrollo
 
-Con `DATABASE_URL` definida:
+Si cambias o agregas una consulta `query!`, define `DATABASE_URL`, aplica las migraciones y ejecuta `cargo sqlx prepare -- --all-targets` para actualizar `.sqlx/`.
 
 ```bash
 cargo fmt --check

@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT name, species_id, breed, sex, weight, created_at FROM patients WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "species_id",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "breed",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "sex",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "weight",
+        "ordinal": 4,
+        "type_info": "Float"
+      },
+      {
+        "name": "created_at",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "2bb6503788539e448763361532f822e48d6d51a7cabc0b6c227fd9dd419c4c63"
+}

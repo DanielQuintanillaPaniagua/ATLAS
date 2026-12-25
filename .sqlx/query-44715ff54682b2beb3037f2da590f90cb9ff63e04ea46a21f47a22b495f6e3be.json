@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO patients (id, organization_id, name, species_id) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "44715ff54682b2beb3037f2da590f90cb9ff63e04ea46a21f47a22b495f6e3be"
+}

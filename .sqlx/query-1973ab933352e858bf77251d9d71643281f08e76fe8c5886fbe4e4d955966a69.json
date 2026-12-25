@@ -1,0 +1,44 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT c.id, c.consultation_date, c.reason, c.diagnosis, p.name as patient_name\n        FROM consultations c\n        JOIN patients p ON c.patient_id = p.id\n        ORDER BY c.consultation_date DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "consultation_date",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "reason",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "diagnosis",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "patient_name",
+        "ordinal": 4,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "1973ab933352e858bf77251d9d71643281f08e76fe8c5886fbe4e4d955966a69"
+}

@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, Path, State},
     http::StatusCode,
@@ -60,7 +61,10 @@ pub async fn list_patients_html(State(pool): State<SqlitePool>) -> Html<String> 
                         </button>
                     </td>
                 </tr>"#,
-                p.name, species, owner, p.id
+                escape(&p.name),
+                species,
+                escape(&owner),
+                p.id
             ));
         }
     }
@@ -142,7 +146,8 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
             for c in clients {
                 client_options.push_str(&format!(
                     "<option value='{}'>{}</option>",
-                    c.id, c.full_name
+                    c.id,
+                    escape(&c.full_name)
                 ));
             }
 
@@ -161,8 +166,7 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
                     
                     <h3 style="font-size: 1rem; margin-bottom: 0.5rem;">Asignar Dueño</h3>
                     <form hx-post='/api/patients/link' 
-                          hx-target='#patient-list' 
-                          hx-swap='innerHTML' 
+                          hx-swap='none' 
                           hx-on::after-request='document.getElementById("myModal").style.display="none"'>
                         <input type="hidden" name="patient_id" value="{}">
                         <div class='form-group'>
@@ -179,11 +183,11 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
     📄 Exportar Ficha PDF
 </a>
                 "#,
-                patient.name,
+                escape(&patient.name),
                 species_name,
                 patient.id,
                 species_name,
-                patient.breed.unwrap_or_else(|| "-".to_string()),
+                escape(patient.breed.as_deref().unwrap_or("-")),
                 sexo,
                 patient.weight.unwrap_or(0.0),
                 patient.id,

@@ -3,6 +3,7 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 /// Crea una nueva consulta médica en la base de datos.
+#[allow(clippy::too_many_arguments)] // TODO: agrupar en un struct
 pub async fn create_consultation(
     pool: &SqlitePool,
     org_id: &str,

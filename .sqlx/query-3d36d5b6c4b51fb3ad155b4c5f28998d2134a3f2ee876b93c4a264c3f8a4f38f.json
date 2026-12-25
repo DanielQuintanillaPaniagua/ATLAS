@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        INSERT INTO consultations (id, organization_id, patient_id, veterinarian_id, reason, diagnosis, weight, notes)\n        VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "3d36d5b6c4b51fb3ad155b4c5f28998d2134a3f2ee876b93c4a264c3f8a4f38f"
+}

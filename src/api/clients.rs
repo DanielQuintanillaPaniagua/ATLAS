@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
@@ -45,7 +46,10 @@ pub async fn list_clients_html(State(pool): State<SqlitePool>) -> Html<String> {
                         </button>
                     </td>
                 </tr>"#,
-                c.full_name, phone, email, c.id // <-- Pasamos el ID al endpoint
+                escape(&c.full_name),
+                escape(&phone),
+                escape(&email),
+                c.id
             ));
         }
     }
@@ -116,7 +120,10 @@ pub async fn get_client(
                     <p><strong>Email:</strong> {}</p>
                 </div>
                 "#,
-                client.full_name, client.id, phone, email
+                escape(&client.full_name),
+                client.id,
+                escape(&phone),
+                escape(&email)
             );
             Html(html)
         }

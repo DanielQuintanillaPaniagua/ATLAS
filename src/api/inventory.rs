@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
@@ -49,7 +50,12 @@ pub async fn list_inventory_html(State(pool): State<SqlitePool>) -> Html<String>
                     <td>{} und.</td>
                     <td><span class='{}'>{}</span></td>
                 </tr>"#,
-                p.name, p.category, p.price, p.stock, status_class, status_text
+                escape(&p.name),
+                escape(&p.category),
+                p.price,
+                p.stock,
+                status_class,
+                status_text
             ));
         }
     }

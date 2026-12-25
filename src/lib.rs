@@ -16,6 +16,7 @@ use axum::{
     response::Html,
     routing::{get, post},
 };
+use sqlx::SqlitePool;
 use tower_http::services::ServeDir;
 
 // --- PLANTILLAS ---
@@ -108,6 +109,50 @@ async fn users_page() -> Html<String> {
     )
 }
 
+/// Crea los datos iniciales solo si la base está vacía.
+pub async fn seed(pool: &SqlitePool) -> Result<(), Box<dyn std::error::Error>> {
+    let organizations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM organizations")
+        .fetch_one(pool)
+        .await?;
+    if organizations > 0 {
+        return Ok(());
+    }
+
+    let existing: Option<String> =
+        sqlx::query_scalar("SELECT id FROM users WHERE username = 'admin'")
+            .fetch_optional(pool)
+            .await?;
+
+    let admin_id = match existing {
+        Some(id) => id,
+        None => {
+            identity::repository::create_user(
+                pool,
+                "admin@atlas.com",
+                "admin",
+                "superpassword123",
+                "Administrador del Sistema",
+            )
+            .await?
+        }
+    };
+
+    organization::repository::create_tenant_with_admin(
+        pool,
+        "Clínica Veterinaria Central",
+        "Sucursal Principal",
+        &admin_id,
+    )
+    .await?;
+
+    sqlx::query("UPDATE users SET role = 'admin' WHERE id = ?")
+        .bind(&admin_id)
+        .execute(pool)
+        .await?;
+
+    Ok(())
+}
+
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = config::load()?;
 
@@ -118,45 +163,25 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let pool = infrastructure::database::init_db(&cfg.database.path).await?;
     println!("  Base de datos lista.");
 
-    println!("  Ejecutando Seed de prueba...");
-    let admin_id = match identity::repository::create_user(
-        &pool,
-        "admin@atlas.com",
-        "admin",
-        "superpassword123",
-        "Administrador del Sistema",
-    )
-    .await
-    {
-        Ok(id) => id,
-        Err(_) => {
-            let row = sqlx::query!("SELECT id FROM users WHERE username = 'admin'")
-                .fetch_one(&pool)
-                .await?;
-            row.id
-        }
-    };
+    seed(&pool).await?;
 
-    match organization::repository::create_tenant_with_admin(
-        &pool,
-        "Clínica Veterinaria Central",
-        "Sucursal Principal",
-        &admin_id,
-    )
-    .await
-    {
-        Ok(_) => println!("  ✅ Organización y Admin vinculados exitosamente."),
-        Err(_) => println!("  ⚠️ La organización ya existe, continuando..."),
-    }
-    sqlx::query!("UPDATE users SET role = 'admin' WHERE username = 'admin'")
-        .execute(&pool)
-        .await?;
+    let app = build_router(pool);
+    let listener =
+        tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 
-    let org_id_query = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await?;
-    println!("  🔑 EL ID DE LA ORGANIZACIÓN ES: {}", org_id_query.id);
+    println!(
+        "  🚀 Servidor escuchando en http://{}",
+        listener.local_addr()?
+    );
+    println!("========================================");
 
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}
+
+/// Arma todas las rutas. Está separado de `run` para poder probarlo sin abrir un puerto.
+pub fn build_router(pool: SqlitePool) -> Router {
     // --- RUTAS PÚBLICAS (sin autenticación) ---
     let public_routes = Router::new()
         .route("/", get(api::auth::index))
@@ -215,7 +240,10 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/inventory", post(api::inventory::create_product))
         .route("/api/finance", get(api::finance::list_invoices_html))
         .route("/api/finance", post(api::finance::create_invoice))
-        .route("/api/users", get(api::users::list_users))
+        .route(
+            "/api/users",
+            get(api::users::list_users).post(api::users::create_user),
+        )
         .route(
             "/api/settings/password",
             post(api::settings::change_password),
@@ -238,23 +266,16 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
             get(api::finance::export_report_pdf),
         )
         .route("/users", get(users_page));
-    // --- UNIR RUTAS ---
 
-    let app = public_routes
+    // `route_layer` aplica el middleware a todas las rutas declaradas arriba.
+    let protected_routes = protected_routes.route_layer(middleware::from_fn_with_state(
+        pool.clone(),
+        api::auth_middleware::require_auth,
+    ));
+
+    public_routes
         .merge(protected_routes)
         .layer(middleware::from_fn(api::rate_limit::rate_limit))
         .fallback_service(ServeDir::new("frontend"))
-        .with_state(pool);
-    let listener =
-        tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
-
-    println!(
-        "  🚀 Servidor escuchando en http://{}",
-        listener.local_addr()?
-    );
-    println!("========================================");
-
-    axum::serve(listener, app).await?;
-
-    Ok(())
+        .with_state(pool)
 }

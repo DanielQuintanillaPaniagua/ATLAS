@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE appointments SET status = 'completed' WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "35062a563c68d0ce208d56105fd163043b252f6b1a6dd38687d65bc116ce9600"
+}

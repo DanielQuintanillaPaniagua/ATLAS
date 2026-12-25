@@ -133,7 +133,11 @@ pub async fn check_availability(
         .get("x-api-key")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    if api_key != "atlas_secret_key_12345" {
+    let cfg = match crate::config::load() {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Error de config").into_response(),
+    };
+    if api_key != cfg.integrations.api_key {
         return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
     }
 

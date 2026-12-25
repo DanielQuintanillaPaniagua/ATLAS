@@ -11,6 +11,7 @@ pub async fn list_products(pool: &SqlitePool, org_id: &str) -> Result<Vec<Produc
     .await
 }
 
+#[allow(clippy::too_many_arguments)] // TODO: agrupar en un struct
 pub async fn create_product(
     pool: &SqlitePool,
     org_id: &str,

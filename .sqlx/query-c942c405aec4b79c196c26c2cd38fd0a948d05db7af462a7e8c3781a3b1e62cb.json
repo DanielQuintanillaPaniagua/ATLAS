@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO clients (id, organization_id, full_name, phone, email) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "c942c405aec4b79c196c26c2cd38fd0a948d05db7af462a7e8c3781a3b1e62cb"
+}

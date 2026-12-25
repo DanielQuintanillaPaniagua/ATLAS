@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO branches (id, organization_id, name, branch_code) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6f7f175fb97f2af5e9f7d389111c1499b3f5e1ac43cebf113927cc2be57fee54"
+}

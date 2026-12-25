@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
@@ -45,10 +46,10 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
         );
     } else {
         for a in appointments {
-            let (status_class, status_text) = if a.status == "pending" {
-                ("status-pending", "Pendiente")
-            } else {
-                ("status-completed", "Completada")
+            let (status_class, status_text) = match a.status.as_str() {
+                "pending" => ("status-pending", "Pendiente"),
+                "cancelled" => ("status-pending", "Cancelada"),
+                _ => ("status-completed", "Completada"),
             };
             html.push_str(&format!(
     r#"<tr>
@@ -74,7 +75,7 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
             </button>
         </td>
     </tr>"#,
-    a.scheduled_start, a.patient_name, a.reason, status_class, status_text, a.id, a.id
+    escape(&a.scheduled_start), escape(&a.patient_name), escape(&a.reason), status_class, status_text, a.id, a.id
 ));
         }
     }
@@ -84,7 +85,11 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
     // Usamos hx-swap-oob para inyectar las opciones en el <select> del formulario
     let mut options = String::new();
     for p in patients {
-        options.push_str(&format!("<option value='{}'>{}</option>", p.id, p.name));
+        options.push_str(&format!(
+            "<option value='{}'>{}</option>",
+            p.id,
+            escape(&p.name)
+        ));
     }
 
     // El div oculto con hx-swap-oob actualiza el select sin recargar la página
@@ -146,6 +151,10 @@ pub async fn update_appointment_status(
     State(pool): State<SqlitePool>,
     Form(payload): Form<UpdateStatusForm>,
 ) -> Response {
+    if !["pending", "completed", "cancelled"].contains(&payload.status.as_str()) {
+        return (StatusCode::BAD_REQUEST, "Estado no válido").into_response();
+    }
+
     let result = sqlx::query!(
         "UPDATE appointments SET status = ? WHERE id = ?",
         payload.status,
@@ -167,7 +176,7 @@ pub async fn complete_appointment(
 ) -> Response {
     // 1. Obtener datos de la cita
     let appt = sqlx::query!(
-        "SELECT patient_id, reason FROM appointments WHERE id = ?",
+        "SELECT patient_id, reason, status FROM appointments WHERE id = ?",
         id
     )
     .fetch_one(&pool)
@@ -177,6 +186,11 @@ pub async fn complete_appointment(
         Ok(a) => a,
         Err(_) => return (StatusCode::NOT_FOUND, "Cita no encontrada").into_response(),
     };
+
+    // Evita crear consultas duplicadas al completar dos veces.
+    if appt.status != "pending" {
+        return (StatusCode::CONFLICT, "La cita ya no está pendiente").into_response();
+    }
 
     // 2. Obtener org_id y vet_id
     let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")

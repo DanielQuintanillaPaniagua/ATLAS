@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO invoices (id, organization_id, client_id, amount) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "60a232cb53f8ab46e10ee332b08bc49fd00c3a0af09103d27a7ca47fa452c65c"
+}

@@ -1,4 +1,5 @@
-﻿use argon2::{
+use crate::api::html::escape;
+use argon2::{
     Argon2,
     password_hash::{PasswordHasher, SaltString, rand_core::OsRng},
 };
@@ -77,9 +78,9 @@ pub async fn get_clinic_info(State(pool): State<SqlitePool>) -> Response {
                 "<p><strong>Nombre:</strong> {}</p>\
                  <p><strong>Email:</strong> {}</p>\
                  <p><strong>Teléfono:</strong> {}</p>",
-                o.name,
-                o.email.unwrap_or_else(|| "-".to_string()),
-                o.phone.unwrap_or_else(|| "-".to_string())
+                escape(&o.name),
+                escape(o.email.as_deref().unwrap_or("-")),
+                escape(o.phone.as_deref().unwrap_or("-"))
             );
             Html(html).into_response()
         }

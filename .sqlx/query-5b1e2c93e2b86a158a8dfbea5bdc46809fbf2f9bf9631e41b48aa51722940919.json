@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id FROM patients WHERE name = ? AND organization_id = (SELECT id FROM organizations LIMIT 1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5b1e2c93e2b86a158a8dfbea5bdc46809fbf2f9bf9631e41b48aa51722940919"
+}

@@ -1,3 +1,4 @@
+use crate::api::html::escape;
 use axum::{
     extract::{Form, State},
     http::StatusCode,
@@ -8,8 +9,10 @@ use serde::Deserialize;
 use sqlx::SqlitePool;
 
 use crate::api::auth_middleware::get_user_from_cookie;
+use crate::api::auth_middleware::require_role;
 use crate::finance::repository;
-use axum::extract::Path;
+use crate::identity::model::User;
+use axum::extract::{Extension, Path};
 use axum::http::header;
 use printpdf::*;
 
@@ -74,7 +77,9 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) 
                         </a>
                     </td>
                 </tr>"#,
-                i.created_at, i.client_name, i.amount, status_class, status_text, i.id
+                i.created_at,
+                escape(&i.client_name),
+                i.amount, status_class, status_text, i.id
             ));
         }
     }
@@ -90,7 +95,8 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) 
     for c in clients {
         options.push_str(&format!(
             "<option value='{}'>{}</option>",
-            c.id, c.full_name
+            c.id,
+            escape(&c.full_name)
         ));
     }
     html.push_str(&format!(
@@ -149,7 +155,12 @@ pub async fn create_invoice(
 pub async fn export_invoice_pdf(
     Path(id): Path<String>,
     State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
 ) -> Response {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return denied.into_response();
+    }
+
     // Buscar la factura con su cliente
     let invoice = sqlx::query!(
         r#"
@@ -255,7 +266,14 @@ pub async fn export_invoice_pdf(
 
 /// Endpoint GET /api/finance/report-pdf
 /// Genera un PDF con el resumen de ingresos del mes.
-pub async fn export_report_pdf(State(pool): State<SqlitePool>) -> Response {
+pub async fn export_report_pdf(
+    State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
+) -> Response {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return denied.into_response();
+    }
+
     // 1. Obtener datos
     let total_invoices: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM invoices")
         .fetch_one(&pool)
