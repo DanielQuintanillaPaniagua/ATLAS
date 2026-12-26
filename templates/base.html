@@ -42,6 +42,13 @@
         </div>
     </main>
 
+    <script>
+        // HTMX no muestra las respuestas de error por sí solo.
+        document.body.addEventListener('htmx:responseError', function (evt) {
+            alert(evt.detail.xhr.responseText || 'No se pudo completar la acción');
+        });
+    </script>
+
 </body>
 
 </html>

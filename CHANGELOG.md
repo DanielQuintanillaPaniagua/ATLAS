@@ -8,11 +8,19 @@ y el proyecto adhiere a [SemVer](https://semver.org/lang/es/).
 
 ### Added
 
+- Marcar facturas como pagadas.
+- Validación de montos, cantidades y fechas; los formularios muestran los errores.
+- `AppError` para manejar errores con `?`.
+- El dashboard usa datos reales.
+
 - Ruta `POST /api/users` para crear usuarios.
 - Pruebas de sesión y datos iniciales.
 - Datos de SQLx sin conexión (`.sqlx/`) para compilar en CI.
 
 ### Fixed
+
+- El bot confundía mascotas con el mismo nombre.
+- Las consultas quedaban siempre a nombre de `admin`.
 
 - Cada arranque duplicaba la clínica.
 - "Cancelada" aparecía como "Completada"; una cita podía completarse dos veces.

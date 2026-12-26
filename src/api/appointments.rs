@@ -7,7 +7,11 @@ use axum::{
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::require_role;
+use crate::api::validation::date_time;
 use crate::appointments::repository;
+use crate::identity::model::User;
+use axum::extract::Extension;
 
 #[derive(Deserialize)]
 pub struct NewAppointmentForm {
@@ -121,11 +125,16 @@ pub async fn create_appointment(
         }
     };
 
+    let start = match date_time(&payload.scheduled_start) {
+        Ok(start) => start,
+        Err(error) => return error.into_response(),
+    };
+
     let result = repository::create_appointment(
         &pool,
         &org_id,
         &payload.patient_id,
-        &payload.scheduled_start,
+        &start,
         &payload.reason,
     )
     .await;
@@ -173,7 +182,12 @@ pub async fn update_appointment_status(
 pub async fn complete_appointment(
     Path(id): Path<String>,
     State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
 ) -> Response {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return denied.into_response();
+    }
+
     // 1. Obtener datos de la cita
     let appt = sqlx::query!(
         "SELECT patient_id, reason, status FROM appointments WHERE id = ?",
@@ -192,23 +206,18 @@ pub async fn complete_appointment(
         return (StatusCode::CONFLICT, "La cita ya no está pendiente").into_response();
     }
 
-    // 2. Obtener org_id y vet_id
+    // 2. Obtener la organización
     let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
         .await;
     let org_id = org_row.map(|r| r.id).unwrap_or_default();
-
-    let vet_row = sqlx::query!("SELECT id FROM users WHERE username = 'admin'")
-        .fetch_one(&pool)
-        .await;
-    let vet_id = vet_row.map(|r| r.id).unwrap_or_default();
 
     // 3. Crear la consulta médica
     let consult_result = crate::consultations::repository::create_consultation(
         &pool,
         &org_id,
         &appt.patient_id,
-        &vet_id,
+        &user.id,
         &appt.reason,
         None,
         None,

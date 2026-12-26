@@ -13,7 +13,7 @@
 <div class="split-layout">
     <div class="split-left">
         <h2 class="form-title">Nueva Cita</h2>
-        <form hx-post="/api/appointments" hx-on::after-request="this.reset()">
+        <form hx-post="/api/appointments" hx-on::after-request="if (event.detail.successful) this.reset()">
             <div class="form-group">
                 <label>Paciente</label>
                 <select name="patient_id" id="patient-options" required>

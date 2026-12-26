@@ -7,7 +7,10 @@ use axum::{
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::require_role;
 use crate::consultations::repository;
+use crate::identity::model::User;
+use axum::extract::Extension;
 
 #[derive(Deserialize)]
 pub struct NewConsultationForm {
@@ -83,8 +86,12 @@ pub async fn list_consultations_html(State(pool): State<SqlitePool>) -> Html<Str
 /// Endpoint POST /api/consultations
 pub async fn create_consultation(
     State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
     Form(payload): Form<NewConsultationForm>,
 ) -> Response {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return denied.into_response();
+    }
     let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
         .await;
@@ -100,28 +107,13 @@ pub async fn create_consultation(
         }
     };
 
-    let vet_row = sqlx::query!("SELECT id FROM users WHERE username = 'admin'")
-        .fetch_one(&pool)
-        .await;
-
-    let vet_id = match vet_row {
-        Ok(row) => row.id,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Error: No hay veterinario",
-            )
-                .into_response();
-        }
-    };
-
     let weight_val = payload.weight.parse::<f64>().ok();
 
     let result = repository::create_consultation(
         &pool,
         &org_id,
         &payload.patient_id,
-        &vet_id,
+        &user.id,
         &payload.reason,
         Some(&payload.diagnosis),
         weight_val,

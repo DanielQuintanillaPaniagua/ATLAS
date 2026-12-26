@@ -1,9 +1,10 @@
-﻿pub mod appointments;
+pub mod appointments;
 pub mod auth;
 pub mod auth_middleware;
 pub mod clients;
 pub mod consultations;
 pub mod dashboard;
+pub mod error;
 pub mod finance;
 pub mod html;
 pub mod integrations;
@@ -12,3 +13,4 @@ pub mod patients;
 pub mod rate_limit;
 pub mod settings;
 pub mod users;
+pub mod validation;

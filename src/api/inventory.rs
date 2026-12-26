@@ -7,6 +7,8 @@ use axum::{
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::error::AppError;
+use crate::api::validation::{money, quantity, required};
 use crate::inventory::repository;
 
 #[derive(Deserialize)]
@@ -67,43 +69,27 @@ pub async fn list_inventory_html(State(pool): State<SqlitePool>) -> Html<String>
 pub async fn create_product(
     State(pool): State<SqlitePool>,
     Form(payload): Form<NewProductForm>,
-) -> Response {
-    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
+) -> Result<Response, AppError> {
+    let name = required(&payload.name)?;
+    let price = money(&payload.price)?;
+    let stock = quantity(&payload.stock)?;
+    let min_stock = quantity(&payload.min_stock)?;
+
+    let org_id: String = sqlx::query_scalar("SELECT id FROM organizations LIMIT 1")
         .fetch_one(&pool)
-        .await;
+        .await?;
 
-    let org_id = match org_row {
-        Ok(row) => row.id,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Error: No hay organizaciones",
-            )
-                .into_response();
-        }
-    };
-
-    let price = payload.price.parse::<f64>().unwrap_or(0.0);
-    let stock = payload.stock.parse::<i64>().unwrap_or(0);
-    let min_stock = payload.min_stock.parse::<i64>().unwrap_or(5);
-
-    let result = repository::create_product(
+    repository::create_product(
         &pool,
         &org_id,
-        &payload.name,
+        name,
         &payload.category,
         price,
         stock,
         min_stock,
         None, // expiration_date por ahora
     )
-    .await;
+    .await?;
 
-    match result {
-        Ok(_) => (StatusCode::OK, [("HX-Trigger", "productCreated")]).into_response(),
-        Err(e) => {
-            println!("Error al crear producto: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
-        }
-    }
+    Ok((StatusCode::OK, [("HX-Trigger", "productCreated")]).into_response())
 }

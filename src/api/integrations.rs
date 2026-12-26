@@ -5,6 +5,10 @@ use axum::{
 };
 use serde::Deserialize;
 use sqlx::SqlitePool;
+use uuid::Uuid;
+
+use crate::api::error::AppError;
+use crate::api::validation::{date_time, required};
 
 #[derive(Deserialize)]
 pub struct NewAppointmentFromBot {
@@ -38,82 +42,105 @@ pub async fn create_appointment_from_bot(
         return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
     }
 
-    // 2. Buscar o crear el cliente
-    let client_id = match sqlx::query!(
-        "SELECT id FROM clients WHERE telegram_chat_id = ?",
-        payload.telegram_chat_id
-    )
-    .fetch_optional(&pool)
-    .await
-    {
-        Ok(Some(row)) => row.id,
-        _ => {
-            let new_id = uuid::Uuid::new_v4().to_string();
-            let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-            let _ = sqlx::query!(
-                "INSERT INTO clients (id, organization_id, full_name, telegram_chat_id) VALUES (?, ?, ?, ?)",
-                new_id, org_row.id, payload.client_name, payload.telegram_chat_id
-            )
-            .execute(&pool)
-            .await;
-            new_id
-        }
-    };
-
-    // 3. Buscar o crear el paciente
-    let patient_id = match sqlx::query!(
-        "SELECT id FROM patients WHERE name = ? AND organization_id = (SELECT id FROM organizations LIMIT 1)",
-        payload.patient_name
-    )
-    .fetch_optional(&pool)
-    .await
-    {
-        Ok(Some(row)) => row.id,
-        _ => {
-            let new_id = uuid::Uuid::new_v4().to_string();
-            let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-            let species_id = if payload.species.to_lowercase().contains("gato") { "sp_cat" } else { "sp_dog" };
-            let _ = sqlx::query!(
-                "INSERT INTO patients (id, organization_id, name, species_id) VALUES (?, ?, ?, ?)",
-                new_id, org_row.id, payload.patient_name, species_id
-            )
-            .execute(&pool)
-            .await;
-            let _ = sqlx::query!(
-                "INSERT INTO patient_owners (patient_id, client_id) VALUES (?, ?)",
-                new_id, client_id
-            )
-            .execute(&pool)
-            .await;
-            new_id
-        }
-    };
-
-    // 4. Crear la cita
-    let appointment_id = uuid::Uuid::new_v4().to_string();
-    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-
-    let result = sqlx::query!(
-        "INSERT INTO appointments (id, organization_id, patient_id, scheduled_start, reason) VALUES (?, ?, ?, ?, ?)",
-        appointment_id, org_row.id, patient_id, payload.scheduled_start, payload.reason
-    )
-    .execute(&pool)
-    .await;
-
-    match result {
-        Ok(_) => (StatusCode::OK, format!("Cita creada: {}", appointment_id)).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response(),
+    match book_appointment(&pool, &payload).await {
+        Ok(id) => (StatusCode::OK, format!("Cita creada: {id}")).into_response(),
+        Err(error) => error.into_response(),
     }
 }
+
+/// Crea (si hace falta) el dueño y la mascota, y agenda la cita.
+/// Todo va en una transacción: si un paso falla, no se guarda nada.
+async fn book_appointment(
+    pool: &SqlitePool,
+    payload: &NewAppointmentFromBot,
+) -> Result<String, AppError> {
+    let chat_id = required(&payload.telegram_chat_id)?;
+    let client_name = required(&payload.client_name)?;
+    let patient_name = required(&payload.patient_name)?;
+    let reason = required(&payload.reason)?;
+    let start = date_time(&payload.scheduled_start)?;
+
+    let mut tx = pool.begin().await?;
+
+    let org_id: String = sqlx::query_scalar("SELECT id FROM organizations LIMIT 1")
+        .fetch_one(&mut *tx)
+        .await?;
+
+    let found: Option<String> =
+        sqlx::query_scalar("SELECT id FROM clients WHERE telegram_chat_id = ?")
+            .bind(chat_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let client_id = match found {
+        Some(id) => id,
+        None => {
+            let id = Uuid::new_v4().to_string();
+            sqlx::query(
+                "INSERT INTO clients (id, organization_id, full_name, telegram_chat_id) VALUES (?, ?, ?, ?)",
+            )
+            .bind(&id)
+            .bind(&org_id)
+            .bind(client_name)
+            .bind(chat_id)
+            .execute(&mut *tx)
+            .await?;
+            id
+        }
+    };
+
+    // La mascota se busca por nombre Y dueño: dos "Firulais" no son el mismo.
+    let found: Option<String> = sqlx::query_scalar(
+        "SELECT p.id FROM patients p
+         JOIN patient_owners po ON po.patient_id = p.id
+         WHERE po.client_id = ? AND p.name = ? COLLATE NOCASE",
+    )
+    .bind(&client_id)
+    .bind(patient_name)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let patient_id = match found {
+        Some(id) => id,
+        None => {
+            let id = Uuid::new_v4().to_string();
+            let species_id = if payload.species.to_lowercase().contains("gato") {
+                "sp_cat"
+            } else {
+                "sp_dog"
+            };
+            sqlx::query(
+                "INSERT INTO patients (id, organization_id, name, species_id) VALUES (?, ?, ?, ?)",
+            )
+            .bind(&id)
+            .bind(&org_id)
+            .bind(patient_name)
+            .bind(species_id)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query("INSERT INTO patient_owners (patient_id, client_id) VALUES (?, ?)")
+                .bind(&id)
+                .bind(&client_id)
+                .execute(&mut *tx)
+                .await?;
+            id
+        }
+    };
+
+    let appointment_id = Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO appointments (id, organization_id, patient_id, scheduled_start, reason) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&appointment_id)
+    .bind(&org_id)
+    .bind(&patient_id)
+    .bind(&start)
+    .bind(reason)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(appointment_id)
+}
+
 use axum::extract::Query;
 
 #[derive(Deserialize)]
@@ -141,14 +168,19 @@ pub async fn check_availability(
         return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
     }
 
+    let start = match date_time(&query.scheduled_start) {
+        Ok(start) => start,
+        Err(error) => return error.into_response(),
+    };
+
     // Contar citas a esa misma hora
     let count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM appointments WHERE scheduled_start = ? AND status != 'cancelled'",
     )
-    .bind(&query.scheduled_start)
+    .bind(&start)
     .fetch_one(&pool)
     .await
-    .unwrap_or(0);
+    .unwrap_or(1); // ante un error, mejor no ofrecer la hora
 
     if count == 0 {
         (StatusCode::OK, "Disponible").into_response()

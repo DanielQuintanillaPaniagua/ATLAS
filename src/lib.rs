@@ -249,6 +249,7 @@ pub fn build_router(pool: SqlitePool) -> Router {
             post(api::settings::change_password),
         )
         .route("/api/settings/clinic", get(api::settings::get_clinic_info))
+        .route("/api/finance/:id/pay", post(api::finance::pay_invoice))
         .route(
             "/api/finance/:id/export-pdf",
             get(api::finance::export_invoice_pdf),

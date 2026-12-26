@@ -22,11 +22,46 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
         .await
         .unwrap_or(0);
 
-    // 4. Sumar ingresos
-    let total_income: f64 = sqlx::query_scalar("SELECT COALESCE(SUM(amount), 0.0) FROM invoices")
-        .fetch_one(&pool)
-        .await
-        .unwrap_or(0.0);
+    // 4. Sumar lo facturado este mes (sin las anuladas)
+    let month_income: f64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(amount), 0.0) FROM invoices
+         WHERE status != 'cancelled' AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap_or(0.0);
+
+    let total_income: f64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(amount), 0.0) FROM invoices WHERE status = 'paid'")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0.0);
+
+    // Consultas de los últimos 6 meses que tengan alguna
+    let by_month: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT strftime('%m/%Y', consultation_date), COUNT(*) FROM consultations
+         WHERE consultation_date >= date('now', 'start of month', '-5 months')
+         GROUP BY strftime('%Y-%m', consultation_date)
+         ORDER BY strftime('%Y-%m', consultation_date)",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
+
+    let highest = by_month.iter().map(|(_, n)| *n).max().unwrap_or(1);
+    let chart: String = if by_month.is_empty() {
+        "<p>Sin consultas todavía.</p>".to_string()
+    } else {
+        by_month
+            .iter()
+            .map(|(month, n)| {
+                format!(
+                    "<div style=\"height: {}%;\" title=\"{month}: {n}\"></div>",
+                    n * 100 / highest
+                )
+            })
+            .collect()
+    };
 
     // 5. Datos para los gráficos
     let perros: i64 =
@@ -55,7 +90,6 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
                 <span style="font-size: 1.5rem;">🐾</span>
             </div>
             <div class="number">{}</div>
-            <div style="color: #38a169; font-size: 0.8rem;">↑ +100% (Real)</div>
         </div>
         <div class="stat-card" style="border-left: 4px solid #38a169;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -63,23 +97,20 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
                 <span style="font-size: 1.5rem;">📅</span>
             </div>
             <div class="number">{}</div>
-            <div style="color: #38a169; font-size: 0.8rem;">↑ Activas</div>
         </div>
         <div class="stat-card" style="border-left: 4px solid #805ad5;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h3>Productos en stock</h3>
+                <h3>Productos registrados</h3>
                 <span style="font-size: 1.5rem;">📦</span>
             </div>
             <div class="number">{}</div>
-            <div style="color: #e53e3e; font-size: 0.8rem;">↓ Revisar inventario</div>
         </div>
         <div class="stat-card" style="border-left: 4px solid #d69e2e;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h3>Ingresos del mes</h3>
+                <h3>Facturado este mes</h3>
                 <span style="font-size: 1.5rem;">💰</span>
             </div>
             <div class="number">${:.2}</div>
-            <div style="color: #38a169; font-size: 0.8rem;">↑ +15%</div>
         </div>
 
                 <!-- GRÁFICOS -->
@@ -87,10 +118,7 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
             <div class="chart-card">
                 <h3 style="margin-bottom: 0.5rem; color: #1a233a; font-size: 1rem;">Consultas por mes</h3>
                 <div class="chart-bars">
-                    <div style="height: 60%;"></div>
-                    <div style="height: 80%;"></div>
-                    <div style="height: 40%;"></div>
-                    <div style="height: 90%;"></div>
+                    {}
                 </div>
             </div>
             <div class="chart-card">
@@ -116,7 +144,7 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
         </div>
             <div style="flex: 1; background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                 <h3 style="margin-bottom: 1rem; color: #1a233a;">Resumen financiero</h3>
-                <p style="color: #718096; font-size: 0.9rem;">Ingresos totales:</p>
+                <p style="color: #718096; font-size: 0.9rem;">Total cobrado:</p>
                 <p style="font-size: 1.8rem; font-weight: bold; color: #38a169;">${:.2}</p>
             </div>
         </div>
@@ -124,7 +152,8 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
         total_patients,
         appointments_today,
         total_products,
-        total_income,
+        month_income,
+        chart,
         perros,
         gatos,
         total_consultas,

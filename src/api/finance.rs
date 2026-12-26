@@ -10,6 +10,8 @@ use sqlx::SqlitePool;
 
 use crate::api::auth_middleware::get_user_from_cookie;
 use crate::api::auth_middleware::require_role;
+use crate::api::error::AppError;
+use crate::api::validation::money;
 use crate::finance::repository;
 use crate::identity::model::User;
 use axum::extract::{Extension, Path};
@@ -54,15 +56,18 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) 
         );
     } else {
         for i in invoices {
-            let status_class = if i.status == "pending" {
-                "status-pending"
-            } else {
-                "status-completed"
+            let (status_class, status_text) = match i.status.as_str() {
+                "pending" => ("status-pending", "Pendiente"),
+                "paid" => ("status-completed", "Pagada"),
+                _ => ("status-pending", "Anulada"),
             };
-            let status_text = if i.status == "pending" {
-                "Pendiente"
+            let pay_button = if i.status == "pending" {
+                format!(
+                    "<button hx-post='/api/finance/{}/pay' hx-swap='none'>Marcar pagada</button>",
+                    i.id
+                )
             } else {
-                "Pagada"
+                String::new()
             };
 
             html.push_str(&format!(
@@ -75,11 +80,12 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) 
                         <a href="/api/finance/{}/export-pdf" style="background-color: #3182ce; color: white; padding: 0.4rem 0.8rem; border-radius: 4px; text-decoration: none; font-size: 0.85rem;">
                             📄 PDF
                         </a>
+                        {}
                     </td>
                 </tr>"#,
                 i.created_at,
                 escape(&i.client_name),
-                i.amount, status_class, status_text, i.id
+                i.amount, status_class, status_text, i.id, pay_button
             ));
         }
     }
@@ -125,32 +131,44 @@ pub async fn create_invoice(
             .into_response();
     }
 
-    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await;
-
-    let org_id = match org_row {
-        Ok(row) => row.id,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Error: No hay organizaciones",
-            )
-                .into_response();
-        }
-    };
-
-    let amount = payload.amount.parse::<f64>().unwrap_or(0.0);
-    let result = repository::create_invoice(&pool, &org_id, &payload.client_id, amount).await;
-
-    match result {
-        Ok(_) => (StatusCode::OK, [("HX-Trigger", "invoiceCreated")]).into_response(),
-        Err(e) => {
-            println!("Error al crear factura: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
-        }
+    match save_invoice(&pool, &payload).await {
+        Ok(()) => (StatusCode::OK, [("HX-Trigger", "invoiceCreated")]).into_response(),
+        Err(error) => error.into_response(),
     }
 }
+
+async fn save_invoice(pool: &SqlitePool, payload: &NewInvoiceForm) -> Result<(), AppError> {
+    let amount = money(&payload.amount)?;
+    let org_id: String = sqlx::query_scalar("SELECT id FROM organizations LIMIT 1")
+        .fetch_one(pool)
+        .await?;
+    repository::create_invoice(pool, &org_id, &payload.client_id, amount).await?;
+    Ok(())
+}
+
+/// Endpoint POST /api/finance/:id/pay
+pub async fn pay_invoice(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
+) -> Result<Response, AppError> {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return Ok(denied.into_response());
+    }
+
+    // La condición sobre el estado evita pagar dos veces o pagar una anulada.
+    let result =
+        sqlx::query("UPDATE invoices SET status = 'paid' WHERE id = ? AND status = 'pending'")
+            .bind(&id)
+            .execute(&pool)
+            .await?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::Conflict("La factura no está pendiente"));
+    }
+
+    Ok((StatusCode::OK, [("HX-Trigger", "invoicePaid")]).into_response())
+}
+
 /// Endpoint GET /api/finance/:id/export-pdf
 pub async fn export_invoice_pdf(
     Path(id): Path<String>,

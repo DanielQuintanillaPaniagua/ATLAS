@@ -10,7 +10,7 @@
     <!-- Panel Izquierdo: Cambiar contraseña -->
     <div class="split-left" style="flex: 1;">
         <h3>Cambiar Contraseña</h3>
-        <form hx-post="/api/settings/password" hx-swap="none" hx-on::after-request="this.reset()">
+        <form hx-post="/api/settings/password" hx-swap="none" hx-on::after-request="if (event.detail.successful) this.reset()">
             <div class="form-group">
                 <label>Contraseña Actual</label>
                 <input type="password" name="current_password" required>
