@@ -35,10 +35,12 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
     .unwrap_or_default();
 
     // --- NUEVO: Buscar todos los pacientes para el desplegable ---
-    let patients = sqlx::query!("SELECT id, name FROM patients")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+    let patients = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, name FROM patients WHERE archived_at IS NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
 
     let mut html = String::from(
         "<table class='appointment-table'><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>",
@@ -88,11 +90,11 @@ pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<Stri
     // --- NUEVO: Inyectar las opciones de pacientes (usando HTMX out-of-band) ---
     // Usamos hx-swap-oob para inyectar las opciones en el <select> del formulario
     let mut options = String::new();
-    for p in patients {
+    for (id, name) in patients {
         options.push_str(&format!(
             "<option value='{}'>{}</option>",
-            p.id,
-            escape(&p.name)
+            id,
+            escape(&name)
         ));
     }
 

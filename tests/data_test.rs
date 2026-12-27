@@ -42,7 +42,8 @@ async fn count(pool: &SqlitePool, sql: &str) -> i64 {
 async fn bot_does_not_mix_pets_with_the_same_name() {
     let (app, pool) = test_app().await;
     // Clave por defecto: las pruebas se ejecutan sin config.toml.
-    let key = ("x-api-key", "cambia_esta_clave");
+    let cfg = atlas::config::load().unwrap();
+    let key = ("x-api-key", cfg.integrations.api_key.as_str());
     for chat in ["1", "2", "1"] {
         let body = format!(
             "telegram_chat_id={chat}&client_name=Ana&patient_name=Firulais&species=perro&reason=control&scheduled_start=2026-12-28T10:00"

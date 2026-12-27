@@ -61,17 +61,18 @@ pub async fn list_consultations_html(State(pool): State<SqlitePool>) -> Html<Str
     html.push_str("</tbody></table>");
 
     // --- TRUCO OOB PARA EL DESPLEGABLE ---
-    let patients = sqlx::query!("SELECT id, name FROM patients")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
-
+    let patients = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, name FROM patients WHERE archived_at IS NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
     let mut options = String::new();
-    for p in patients {
+    for (id, name) in patients {
         options.push_str(&format!(
             "<option value='{}'>{}</option>",
-            p.id,
-            escape(&p.name)
+            id,
+            escape(&name)
         ));
     }
 

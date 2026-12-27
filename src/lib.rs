@@ -209,7 +209,23 @@ pub fn build_router(pool: SqlitePool) -> Router {
         .route("/inventory", get(inventory_page))
         .route("/finance", get(finance_page))
         .route("/settings", get(settings_page))
-        .route("/api/patients", get(api::patients::list_patients_html))
+        .route("/api/patients", get(api::patient_admin::list))
+        .route(
+            "/api/patients/archived",
+            get(api::patient_admin::list_archived),
+        )
+        .route(
+            "/api/patients/:id/edit",
+            get(api::patient_admin::edit_form).post(api::patient_admin::update),
+        )
+        .route(
+            "/api/patients/:id/archive",
+            post(api::patient_admin::archive),
+        )
+        .route(
+            "/api/patients/:id/restore",
+            post(api::patient_admin::restore),
+        )
         .route("/api/patients", post(api::patients::create_patient))
         .route("/api/patients/:id", get(api::patients::get_patient))
         .route("/api/patients/link", post(api::patients::link_owner))

@@ -4,10 +4,11 @@ use sqlx::SqlitePool;
 /// Endpoint GET /api/dashboard/stats
 pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
     // 1. Contar pacientes reales
-    let total_patients: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM patients")
-        .fetch_one(&pool)
-        .await
-        .unwrap_or(0);
+    let total_patients: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE archived_at IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
 
     // 2. Contar citas pendientes
     let appointments_today: i64 =
@@ -64,17 +65,19 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
     };
 
     // 5. Datos para los gráficos
-    let perros: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE species_id = 'sp_dog'")
-            .fetch_one(&pool)
-            .await
-            .unwrap_or(0);
+    let perros: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM patients WHERE species_id = 'sp_dog' AND archived_at IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap_or(0);
 
-    let gatos: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE species_id = 'sp_cat'")
-            .fetch_one(&pool)
-            .await
-            .unwrap_or(0);
+    let gatos: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM patients WHERE species_id = 'sp_cat' AND archived_at IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap_or(0);
 
     let total_consultas: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM consultations")
         .fetch_one(&pool)

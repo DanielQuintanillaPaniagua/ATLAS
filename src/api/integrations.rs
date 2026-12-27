@@ -92,7 +92,7 @@ async fn book_appointment(
     let found: Option<String> = sqlx::query_scalar(
         "SELECT p.id FROM patients p
          JOIN patient_owners po ON po.patient_id = p.id
-         WHERE po.client_id = ? AND p.name = ? COLLATE NOCASE",
+         WHERE po.client_id = ? AND p.name = ? COLLATE NOCASE AND p.archived_at IS NULL",
     )
     .bind(&client_id)
     .bind(patient_name)

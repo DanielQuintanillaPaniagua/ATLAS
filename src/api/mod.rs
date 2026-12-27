@@ -1,4 +1,4 @@
-pub mod appointments;
+﻿pub mod appointments;
 pub mod auth;
 pub mod auth_middleware;
 pub mod clients;
@@ -9,6 +9,7 @@ pub mod finance;
 pub mod html;
 pub mod integrations;
 pub mod inventory;
+pub mod patient_admin;
 pub mod patients;
 pub mod rate_limit;
 pub mod settings;
