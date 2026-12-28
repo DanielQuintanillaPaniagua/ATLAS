@@ -92,17 +92,19 @@ pub async fn list_invoices_html(State(pool): State<SqlitePool>, jar: CookieJar) 
     html.push_str("</tbody></table>");
 
     // OOB: clientes para el desplegable
-    let clients = sqlx::query!("SELECT id, full_name FROM clients")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+    let clients = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, full_name FROM clients WHERE archived_at IS NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
 
     let mut options = String::new();
-    for c in clients {
+    for (id, name) in clients {
         options.push_str(&format!(
             "<option value='{}'>{}</option>",
-            c.id,
-            escape(&c.full_name)
+            id,
+            escape(&name)
         ));
     }
     html.push_str(&format!(

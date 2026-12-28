@@ -30,7 +30,8 @@
         </form>
     </div>
     <div class="split-right">
-        <div id="client-list" hx-get="/api/clients" hx-trigger="load, clientCreated from:body">
+        <button hx-get="/api/clients/archived" hx-target="#modal-content">Ver archivados</button>
+        <div id="client-list" hx-get="/api/clients" hx-trigger="load, clientCreated from:body, recordChanged from:body">
             <p>Cargando dueños...</p>
         </div>
     </div>

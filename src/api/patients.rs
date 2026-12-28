@@ -70,10 +70,12 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
         .fetch_one(&pool)
         .await;
 
-    let clients = sqlx::query!("SELECT id, full_name FROM clients")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
+    let clients = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, full_name FROM clients WHERE archived_at IS NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
 
     match p {
         Ok(patient) => {
@@ -89,11 +91,11 @@ pub async fn get_patient(Path(id): Path<String>, State(pool): State<SqlitePool>)
             };
 
             let mut client_options = String::new();
-            for c in clients {
+            for (id, name) in clients {
                 client_options.push_str(&format!(
                     "<option value='{}'>{}</option>",
-                    c.id,
-                    escape(&c.full_name)
+                    id,
+                    escape(&name)
                 ));
             }
 

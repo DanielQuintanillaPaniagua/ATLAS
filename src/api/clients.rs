@@ -16,47 +16,6 @@ pub struct NewClientForm {
     pub email: String,
 }
 
-/// Endpoint GET /api/clients
-pub async fn list_clients_html(State(pool): State<SqlitePool>) -> Html<String> {
-    // Buscamos todos los clientes
-    let clients = sqlx::query!("SELECT id, full_name, phone, email FROM clients")
-        .fetch_all(&pool)
-        .await
-        .unwrap_or_default();
-
-    let mut html = String::from(
-        "<table class='client-table'><thead><tr><th>Nombre</th><th>Teléfono</th><th>Email</th><th>Acciones</th></tr></thead><tbody>",
-    );
-
-    if clients.is_empty() {
-        html.push_str(
-            "<tr><td colspan='4' style='text-align:center;'>No hay dueños registrados.</td></tr>",
-        );
-    } else {
-        for c in clients {
-            let phone = c.phone.unwrap_or_else(|| "-".to_string());
-            let email = c.email.unwrap_or_else(|| "-".to_string());
-
-            html.push_str(&format!(
-                r#"<tr>
-                    <td>{}</td><td>{}</td><td>{}</td>
-                    <td>
-                        <button hx-get='/api/clients/{}' hx-target='#modal-content' hx-trigger='click' class="btn-primary" style="padding: 0.4rem 0.8rem; width: auto;">
-                            Ver
-                        </button>
-                    </td>
-                </tr>"#,
-                escape(&c.full_name),
-                escape(&phone),
-                escape(&email),
-                c.id
-            ));
-        }
-    }
-    html.push_str("</tbody></table>");
-    Html(html)
-}
-
 /// Endpoint POST /api/clients
 pub async fn create_client(
     State(pool): State<SqlitePool>,

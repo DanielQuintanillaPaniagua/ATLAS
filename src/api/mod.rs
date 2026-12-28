@@ -12,6 +12,7 @@ pub mod inventory;
 pub mod patient_admin;
 pub mod patients;
 pub mod rate_limit;
+pub mod records;
 pub mod settings;
 pub mod users;
 pub mod validation;

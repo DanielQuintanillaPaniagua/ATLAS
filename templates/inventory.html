@@ -43,9 +43,28 @@
         </form>
     </div>
     <div class="split-right">
-        <div id="inventory-list" hx-get="/api/inventory" hx-trigger="load, productCreated from:body">
+        <button hx-get="/api/inventory/archived" hx-target="#modal-content">Ver archivados</button>
+        <div id="inventory-list" hx-get="/api/inventory" hx-trigger="load, productCreated from:body, recordChanged from:body">
             <p>Cargando inventario...</p>
         </div>
     </div>
 </div>
+
+<!-- Modal -->
+<div id="myModal"
+    style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div
+        style="background: white; width: 500px; margin: 10% auto; padding: 20px; border-radius: 8px; position: relative;">
+        <span onclick="document.getElementById('myModal').style.display='none'"
+            style="position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 20px;">&times;</span>
+        <div id="modal-content">Cargando...</div>
+    </div>
+</div>
+<script>
+    document.body.addEventListener('htmx:afterOnLoad', function (evt) {
+        if (evt.detail.target.id === "modal-content") {
+            document.getElementById('myModal').style.display = 'block';
+        }
+    });
+</script>
 {% endblock %}

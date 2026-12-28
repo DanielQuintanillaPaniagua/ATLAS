@@ -233,7 +233,20 @@ pub fn build_router(pool: SqlitePool) -> Router {
             "/api/patients/:id/export-pdf",
             get(api::patients::export_patient_pdf),
         )
-        .route("/api/clients", get(api::clients::list_clients_html))
+        .route("/api/clients", get(api::records::list_clients))
+        .route("/api/clients/archived", get(api::records::archived_clients))
+        .route(
+            "/api/clients/:id/edit",
+            get(api::records::edit_client_form).post(api::records::update_client),
+        )
+        .route(
+            "/api/clients/:id/archive",
+            post(api::records::archive_client),
+        )
+        .route(
+            "/api/clients/:id/restore",
+            post(api::records::restore_client),
+        )
         .route("/api/clients", post(api::clients::create_client))
         .route("/api/clients/:id", get(api::clients::get_client))
         .route(
@@ -252,7 +265,23 @@ pub fn build_router(pool: SqlitePool) -> Router {
             "/api/consultations",
             post(api::consultations::create_consultation),
         )
-        .route("/api/inventory", get(api::inventory::list_inventory_html))
+        .route("/api/inventory", get(api::records::list_products))
+        .route(
+            "/api/inventory/archived",
+            get(api::records::archived_products),
+        )
+        .route(
+            "/api/inventory/:id/edit",
+            get(api::records::edit_product_form).post(api::records::update_product),
+        )
+        .route(
+            "/api/inventory/:id/archive",
+            post(api::records::archive_product),
+        )
+        .route(
+            "/api/inventory/:id/restore",
+            post(api::records::restore_product),
+        )
         .route("/api/inventory", post(api::inventory::create_product))
         .route("/api/finance", get(api::finance::list_invoices_html))
         .route("/api/finance", post(api::finance::create_invoice))

@@ -18,10 +18,11 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
             .unwrap_or(0);
 
     // 3. Contar productos
-    let total_products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
-        .fetch_one(&pool)
-        .await
-        .unwrap_or(0);
+    let total_products: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM products WHERE archived_at IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap_or(0);
 
     // 4. Sumar lo facturado este mes (sin las anuladas)
     let month_income: f64 = sqlx::query_scalar(
@@ -174,11 +175,12 @@ pub async fn get_notifications(State(pool): State<SqlitePool>) -> Html<String> {
             .await
             .unwrap_or(0);
 
-    let low_stock: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM products WHERE stock <= min_stock")
-            .fetch_one(&pool)
-            .await
-            .unwrap_or(0);
+    let low_stock: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM products WHERE stock <= min_stock AND archived_at IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap_or(0);
 
     let html = format!(
         r#"
