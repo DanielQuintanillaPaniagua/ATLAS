@@ -17,7 +17,7 @@
 <div class="split-layout">
     <div class="split-left">
         <h2 class="form-title">Nueva Factura</h2>
-        <form hx-post="/api/finance" hx-on::after-request="if (event.detail.successful) this.reset()">
+        <form hx-post="/api/finance" hx-swap="none" hx-on::after-request="if (event.detail.successful) this.reset()">
             <div class="form-group">
                 <label>Cliente / Dueño</label>
                 <select name="client_id" id="client-options" required>

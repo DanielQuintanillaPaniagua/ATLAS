@@ -13,7 +13,7 @@
 <div class="split-layout">
     <div class="split-left">
         <h2 class="form-title">Nuevo Paciente</h2>
-        <form hx-post="/api/patients" hx-on::after-request="if (event.detail.successful) this.reset()">
+        <form hx-post="/api/patients" hx-swap="none" hx-on::after-request="if (event.detail.successful) this.reset()">
             <div class="form-group">
                 <label>Nombre</label>
                 <input type="text" name="name" required>
@@ -42,11 +42,13 @@
 
     <div class="split-right">
         <button hx-get="/api/patients/archived" hx-target="#modal-content">Ver archivados</button>
-        <div id="patient-list" hx-get="/api/patients"
-            hx-trigger="load, patientCreated from:body, ownerLinked from:body, patientChanged from:body"></div>
-        <p>Cargando pacientes...</p>
+        <input type="search" id="q" name="q" class="search-bar" placeholder="Buscar por mascota o dueño"
+            hx-get="/api/patients" hx-target="#patient-list" hx-trigger="input changed delay:300ms">
+        <div id="patient-list" hx-include="#q" hx-get="/api/patients"
+            hx-trigger="load, patientCreated from:body, ownerLinked from:body, patientChanged from:body">
+            <p>Cargando pacientes...</p>
+        </div>
     </div>
-</div>
 </div>
 
 <!-- Modal para ver detalles -->

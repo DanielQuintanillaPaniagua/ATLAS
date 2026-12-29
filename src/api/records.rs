@@ -1,7 +1,7 @@
 //! Listar, editar, archivar y restaurar dueños y productos.
 
 use axum::{
-    extract::{Extension, Form, Path, State},
+    extract::{Extension, Form, Path, Query, State},
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
@@ -11,6 +11,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use crate::api::auth_middleware::require_role;
 use crate::api::error::AppError;
 use crate::api::html::escape;
+use crate::api::listing::{ListParams, paginate};
 use crate::api::validation::{money, quantity, required};
 use crate::identity::model::User;
 
@@ -106,14 +107,20 @@ fn buttons(entity: Entity, id: &str, user: &User) -> String {
 pub async fn list_clients(
     State(pool): State<SqlitePool>,
     Extension(user): Extension<User>,
+    Query(params): Query<ListParams>,
 ) -> Result<Html<String>, AppError> {
-    let rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+    let mut rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT id, full_name, phone, email FROM clients
-         WHERE archived_at IS NULL ORDER BY full_name",
+         WHERE archived_at IS NULL AND (instr(lower(full_name), lower(?1)) > 0 OR ?1 = '')
+         ORDER BY full_name LIMIT ?2 OFFSET ?3",
     )
+    .bind(params.q.trim())
+    .bind(params.limit())
+    .bind(params.offset())
     .fetch_all(&pool)
     .await?;
 
+    let pager = paginate(&mut rows, &params, "/api/clients", "client-list");
     let mut html = String::from(
         "<table class='client-table'><thead><tr><th>Nombre</th><th>Teléfono</th><th>Email</th><th>Acciones</th></tr></thead><tbody>",
     );
@@ -129,6 +136,7 @@ pub async fn list_clients(
         ));
     }
     html.push_str("</tbody></table>");
+    html.push_str(&pager);
     Ok(Html(html))
 }
 
@@ -136,14 +144,20 @@ pub async fn list_clients(
 pub async fn list_products(
     State(pool): State<SqlitePool>,
     Extension(user): Extension<User>,
+    Query(params): Query<ListParams>,
 ) -> Result<Html<String>, AppError> {
-    let rows: Vec<(String, String, String, f64, i64, i64)> = sqlx::query_as(
+    let mut rows: Vec<(String, String, String, f64, i64, i64)> = sqlx::query_as(
         "SELECT id, name, category, price, stock, min_stock FROM products
-         WHERE archived_at IS NULL ORDER BY name",
+         WHERE archived_at IS NULL AND (instr(lower(name), lower(?1)) > 0 OR ?1 = '')
+         ORDER BY name LIMIT ?2 OFFSET ?3",
     )
+    .bind(params.q.trim())
+    .bind(params.limit())
+    .bind(params.offset())
     .fetch_all(&pool)
     .await?;
 
+    let pager = paginate(&mut rows, &params, "/api/inventory", "inventory-list");
     let mut html = String::from(
         "<table class='patient-table'><thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>",
     );
@@ -162,6 +176,7 @@ pub async fn list_products(
         ));
     }
     html.push_str("</tbody></table>");
+    html.push_str(&pager);
     Ok(Html(html))
 }
 

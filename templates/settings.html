@@ -5,6 +5,7 @@
 {% block content %}
 <h1>Configuración</h1>
 <p>Ajusta los parámetros de tu clínica</p>
+<p>Si es tu primer ingreso, cambia la contraseña para poder continuar.</p>
 
 <div style="display: flex; gap: 2rem; margin-top: 2rem;">
     <!-- Panel Izquierdo: Cambiar contraseña -->
@@ -17,7 +18,7 @@
             </div>
             <div class="form-group">
                 <label>Nueva Contraseña</label>
-                <input type="password" name="new_password" required minlength="6">
+                <input type="password" name="new_password" required minlength="8">
             </div>
             <button type="submit" class="btn-primary">Actualizar Contraseña</button>
         </form>

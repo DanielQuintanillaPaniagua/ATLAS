@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ATLAS - Dashboard</title>
     <link rel="stylesheet" href="/css/dashboard.css">
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="/js/htmx.min.js"></script>
 </head>
 
 <body>
@@ -23,7 +23,6 @@
         </nav>
 
         <div class="user-profile">
-            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
             <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
                 <p>Cargando...</p>
                 <span>...</span>
@@ -42,7 +41,6 @@
 
     <main class="main-content">
         <header class="topbar">
-            <input type="text" class="search-bar" placeholder="Buscar pacientes, dueños...">
             <div style="display: flex; gap: 1rem; align-items: center;">
                 <span style="cursor: pointer;" hx-get="/api/notifications" hx-target="#notification-panel"
                     hx-swap="innerHTML">🔔</span>

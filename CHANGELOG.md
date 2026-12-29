@@ -6,6 +6,22 @@ y el proyecto adhiere a [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added in this release
+
+- Búsqueda y paginación en pacientes, dueños y productos.
+- Reprogramar citas.
+- Editar, archivar y restaurar pacientes, dueños y productos, con auditoría.
+- Cambio obligatorio de la contraseña inicial.
+
+### Changed
+
+- HTMX se sirve desde el propio programa: la interfaz funciona sin Internet.
+- El bot requiere una `api_key` propia.
+- Límite de peticiones por IP real, más estricto en el inicio de sesión.
+- Requiere Rust 1.88 o superior.
+
 ### Added
 
 - Marcar facturas como pagadas.

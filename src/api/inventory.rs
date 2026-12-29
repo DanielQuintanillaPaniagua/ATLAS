@@ -6,9 +6,12 @@ use axum::{
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::require_role;
 use crate::api::error::AppError;
 use crate::api::validation::{money, quantity, required};
+use crate::identity::model::User;
 use crate::inventory::repository;
+use axum::extract::Extension;
 
 #[derive(Deserialize)]
 pub struct NewProductForm {
@@ -22,8 +25,12 @@ pub struct NewProductForm {
 /// Endpoint POST /api/inventory
 pub async fn create_product(
     State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
     Form(payload): Form<NewProductForm>,
 ) -> Result<Response, AppError> {
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return Ok(denied.into_response());
+    }
     let name = required(&payload.name)?;
     let price = money(&payload.price)?;
     let stock = quantity(&payload.stock)?;

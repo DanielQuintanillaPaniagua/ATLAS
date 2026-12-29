@@ -12,7 +12,7 @@ pub mod patients;
 
 use askama::Template;
 use axum::{
-    Router, middleware,
+    Extension, Router, middleware,
     response::Html,
     routing::{get, post},
 };
@@ -153,6 +153,16 @@ pub async fn seed(pool: &SqlitePool) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Obliga a cambiar la contraseña a quien todavía use la de fábrica.
+pub async fn flag_default_password(pool: &SqlitePool) -> Result<(), Box<dyn std::error::Error>> {
+    if identity::repository::verify_password(pool, "admin", "superpassword123").await? {
+        sqlx::query("UPDATE users SET must_change_password = 1 WHERE username = 'admin'")
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = config::load()?;
 
@@ -164,8 +174,12 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("  Base de datos lista.");
 
     seed(&pool).await?;
+    flag_default_password(&pool).await?;
+    if cfg.integrations.api_key == config::DEFAULT_API_KEY {
+        println!("  ⚠️ El bot está desactivado: define una api_key propia en config.toml.");
+    }
 
-    let app = build_router(pool);
+    let app = build_router_with_key(pool, cfg.integrations.api_key.clone());
     let listener =
         tokio::net::TcpListener::bind(format!("{}:{}", cfg.server.host, cfg.server.port)).await?;
 
@@ -175,13 +189,23 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("========================================");
 
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }
 
 /// Arma todas las rutas. Está separado de `run` para poder probarlo sin abrir un puerto.
 pub fn build_router(pool: SqlitePool) -> Router {
+    let api_key = config::load().unwrap_or_default().integrations.api_key;
+    build_router_with_key(pool, api_key)
+}
+
+/// Igual que `build_router`, pero con la clave del bot indicada.
+pub fn build_router_with_key(pool: SqlitePool, api_key: String) -> Router {
     // --- RUTAS PÚBLICAS (sin autenticación) ---
     let public_routes = Router::new()
         .route("/", get(api::auth::index))
@@ -300,6 +324,10 @@ pub fn build_router(pool: SqlitePool) -> Router {
             get(api::finance::export_invoice_pdf),
         )
         .route(
+            "/api/appointments/:id/edit",
+            get(api::appointments::reschedule_form).post(api::appointments::reschedule),
+        )
+        .route(
             "/api/appointments/:id/status",
             post(api::appointments::update_appointment_status),
         )
@@ -321,6 +349,7 @@ pub fn build_router(pool: SqlitePool) -> Router {
 
     public_routes
         .merge(protected_routes)
+        .layer(Extension(api::integrations::ApiKey(api_key)))
         .layer(middleware::from_fn(api::rate_limit::rate_limit))
         .fallback_service(ServeDir::new("frontend"))
         .with_state(pool)

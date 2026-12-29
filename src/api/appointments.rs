@@ -1,17 +1,22 @@
-use crate::api::html::escape;
+//! Agenda: listar, crear, reprogramar, cancelar y completar citas.
+
 use axum::{
-    extract::{Form, State},
+    extract::{Extension, Form, Path, State},
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
 use serde::Deserialize;
 use sqlx::SqlitePool;
+use uuid::Uuid;
 
 use crate::api::auth_middleware::require_role;
-use crate::api::validation::date_time;
+use crate::api::error::AppError;
+use crate::api::html::escape;
+use crate::api::validation::{date_time, required};
 use crate::appointments::repository;
 use crate::identity::model::User;
-use axum::extract::Extension;
+
+const NOT_PENDING: AppError = AppError::Conflict("La cita ya no está pendiente");
 
 #[derive(Deserialize)]
 pub struct NewAppointmentForm {
@@ -20,224 +25,215 @@ pub struct NewAppointmentForm {
     pub reason: String,
 }
 
-/// Endpoint GET /api/appointments
-pub async fn list_appointments_html(State(pool): State<SqlitePool>) -> Html<String> {
-    let appointments = sqlx::query!(
-        r#"
-        SELECT a.id, a.scheduled_start, a.reason, a.status, p.name as patient_name
-        FROM appointments a
-        JOIN patients p ON a.patient_id = p.id
-        ORDER BY a.scheduled_start ASC
-        "#
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap_or_default();
-
-    // --- NUEVO: Buscar todos los pacientes para el desplegable ---
-    let patients = sqlx::query_as::<_, (String, String)>(
-        "SELECT id, name FROM patients WHERE archived_at IS NULL",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap_or_default();
-
-    let mut html = String::from(
-        "<table class='appointment-table'><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>",
-    );
-
-    if appointments.is_empty() {
-        html.push_str(
-            "<tr><td colspan='4' style='text-align:center;'>No hay citas agendadas.</td></tr>",
-        );
-    } else {
-        for a in appointments {
-            let (status_class, status_text) = match a.status.as_str() {
-                "pending" => ("status-pending", "Pendiente"),
-                "cancelled" => ("status-pending", "Cancelada"),
-                _ => ("status-completed", "Completada"),
-            };
-            html.push_str(&format!(
-    r#"<tr>
-        <td><strong>{}</strong></td>
-        <td>{}</td>
-        <td>{}</td>
-        <td><span class='{}'>{}</span></td>
-        <td>
-            <button hx-post="/api/appointments/{}/complete" 
-                    hx-trigger="click" 
-                    hx-swap="none" 
-                    hx-on::after-request="location.reload()"
-                    style="background:#38a169; color:white; border:none; border-radius:4px; padding:0.3rem 0.6rem; cursor:pointer; font-size:0.8rem;">
-                ✅ Completar
-            </button>
-            <button hx-post="/api/appointments/{}/status" 
-                    hx-vals='{{"status":"cancelled"}}' 
-                    hx-trigger="click" 
-                    hx-swap="none"
-                    hx-on::after-request="location.reload()"
-                    style="background:#e53e3e; color:white; border:none; border-radius:4px; padding:0.3rem 0.6rem; cursor:pointer; font-size:0.8rem;">
-                ❌ Cancelar
-            </button>
-        </td>
-    </tr>"#,
-    escape(&a.scheduled_start), escape(&a.patient_name), escape(&a.reason), status_class, status_text, a.id, a.id
-));
-        }
-    }
-    html.push_str("</tbody></table>");
-
-    // --- NUEVO: Inyectar las opciones de pacientes (usando HTMX out-of-band) ---
-    // Usamos hx-swap-oob para inyectar las opciones en el <select> del formulario
-    let mut options = String::new();
-    for (id, name) in patients {
-        options.push_str(&format!(
-            "<option value='{}'>{}</option>",
-            id,
-            escape(&name)
-        ));
-    }
-
-    // El div oculto con hx-swap-oob actualiza el select sin recargar la página
-    html.push_str(&format!(
-        "<div id='patient-options' hx-swap-oob='innerHTML'>{}</div>",
-        options
-    ));
-
-    Html(html)
+#[derive(Deserialize)]
+pub struct RescheduleForm {
+    pub scheduled_start: String,
+    pub reason: String,
 }
-
-/// Endpoint POST /api/appointments
-pub async fn create_appointment(
-    State(pool): State<SqlitePool>,
-    Form(payload): Form<NewAppointmentForm>,
-) -> Response {
-    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await;
-
-    let org_id = match org_row {
-        Ok(row) => row.id,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Error: No hay organizaciones",
-            )
-                .into_response();
-        }
-    };
-
-    let start = match date_time(&payload.scheduled_start) {
-        Ok(start) => start,
-        Err(error) => return error.into_response(),
-    };
-
-    let result = repository::create_appointment(
-        &pool,
-        &org_id,
-        &payload.patient_id,
-        &start,
-        &payload.reason,
-    )
-    .await;
-
-    match result {
-        Ok(_) => (StatusCode::OK, [("HX-Trigger", "appointmentCreated")]).into_response(),
-        Err(e) => {
-            println!("Error al crear cita: {}", e);
-            (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response()
-        }
-    }
-}
-use axum::extract::Path;
 
 #[derive(Deserialize)]
 pub struct UpdateStatusForm {
     pub status: String,
 }
 
-/// Endpoint POST /api/appointments/:id/status
+fn done(event: &'static str) -> Response {
+    (StatusCode::OK, [("HX-Trigger", event)]).into_response()
+}
+
+/// Endpoint GET /api/appointments
+pub async fn list_appointments_html(
+    State(pool): State<SqlitePool>,
+) -> Result<Html<String>, AppError> {
+    // Primero las pendientes, por fecha.
+    let appointments: Vec<(String, String, String, String, String)> = sqlx::query_as(
+        "SELECT a.id, a.scheduled_start, a.reason, a.status, p.name
+         FROM appointments a
+         JOIN patients p ON a.patient_id = p.id
+         ORDER BY a.status != 'pending', a.scheduled_start
+         LIMIT 100",
+    )
+    .fetch_all(&pool)
+    .await?;
+
+    let mut html = String::from(
+        "<table class='appointment-table'><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>",
+    );
+    if appointments.is_empty() {
+        html.push_str("<tr><td colspan='5'>No hay citas agendadas.</td></tr>");
+    }
+    for (id, start, reason, status, patient) in appointments {
+        let (class, text) = match status.as_str() {
+            "pending" => ("status-pending", "Pendiente"),
+            "cancelled" => ("status-pending", "Cancelada"),
+            _ => ("status-completed", "Completada"),
+        };
+        let actions = if status == "pending" {
+            format!(
+                "<button hx-post='/api/appointments/{id}/complete' hx-swap='none'>Completar</button>
+                 <button hx-get='/api/appointments/{id}/edit' hx-target='#modal-content'>Reprogramar</button>
+                 <button hx-post='/api/appointments/{id}/status' hx-vals='{{\"status\":\"cancelled\"}}' hx-swap='none' hx-confirm='¿Cancelar esta cita?'>Cancelar</button>"
+            )
+        } else {
+            String::new()
+        };
+        html.push_str(&format!(
+            "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td>
+             <td><span class='{class}'>{text}</span></td><td>{actions}</td></tr>",
+            escape(&start),
+            escape(&patient),
+            escape(&reason),
+        ));
+    }
+    html.push_str("</tbody></table>");
+
+    // Opciones del formulario, enviadas fuera de la tabla (HTMX out-of-band).
+    let patients: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, name FROM patients WHERE archived_at IS NULL ORDER BY name")
+            .fetch_all(&pool)
+            .await?;
+    let options: String = patients
+        .iter()
+        .map(|(id, name)| format!("<option value='{id}'>{}</option>", escape(name)))
+        .collect();
+    html.push_str(&format!(
+        "<div id='patient-options' hx-swap-oob='innerHTML'>{options}</div>"
+    ));
+
+    Ok(Html(html))
+}
+
+/// Endpoint POST /api/appointments
+pub async fn create_appointment(
+    State(pool): State<SqlitePool>,
+    Form(payload): Form<NewAppointmentForm>,
+) -> Result<Response, AppError> {
+    let start = date_time(&payload.scheduled_start)?;
+    let reason = required(&payload.reason)?;
+    let org_id: String = sqlx::query_scalar("SELECT id FROM organizations LIMIT 1")
+        .fetch_one(&pool)
+        .await?;
+
+    repository::create_appointment(&pool, &org_id, &payload.patient_id, &start, reason).await?;
+
+    Ok(done("appointmentCreated"))
+}
+
+/// Endpoint GET /api/appointments/:id/edit
+pub async fn reschedule_form(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+) -> Result<Html<String>, AppError> {
+    let (start, reason): (String, String) =
+        sqlx::query_as("SELECT scheduled_start, reason FROM appointments WHERE id = ?")
+            .bind(&id)
+            .fetch_one(&pool)
+            .await?;
+
+    Ok(Html(format!(
+        "<h2>Reprogramar cita</h2>
+        <form hx-post='/api/appointments/{id}/edit' hx-swap='none'
+              hx-on::after-request=\"if (event.detail.successful) document.getElementById('myModal').style.display='none'\">
+            <div class='form-group'><label>Fecha y hora</label>
+                <input type='datetime-local' name='scheduled_start' value='{}' required></div>
+            <div class='form-group'><label>Motivo</label>
+                <input type='text' name='reason' value='{}' required></div>
+            <button type='submit' class='btn-primary'>Guardar cambios</button>
+        </form>",
+        escape(&start),
+        escape(&reason),
+    )))
+}
+
+/// Endpoint POST /api/appointments/:id/edit
+pub async fn reschedule(
+    Path(id): Path<String>,
+    State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
+    Form(payload): Form<RescheduleForm>,
+) -> Result<Response, AppError> {
+    let start = date_time(&payload.scheduled_start)?;
+    let reason = required(&payload.reason)?;
+
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO audit_log (user_id, action, entity, entity_id, old_value)
+         SELECT ?, 'edit', 'appointment', id,
+                json_object('scheduled_start', scheduled_start, 'reason', reason)
+         FROM appointments WHERE id = ?",
+    )
+    .bind(&user.id)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    let result = sqlx::query(
+        "UPDATE appointments SET scheduled_start = ?, reason = ?, updated_at = datetime('now')
+         WHERE id = ? AND status = 'pending'",
+    )
+    .bind(&start)
+    .bind(reason)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(NOT_PENDING);
+    }
+    tx.commit().await?;
+
+    Ok(done("appointmentChanged"))
+}
+
+/// Endpoint POST /api/appointments/:id/status (solo permite cancelar)
 pub async fn update_appointment_status(
     Path(id): Path<String>,
     State(pool): State<SqlitePool>,
     Form(payload): Form<UpdateStatusForm>,
-) -> Response {
-    if !["pending", "completed", "cancelled"].contains(&payload.status.as_str()) {
-        return (StatusCode::BAD_REQUEST, "Estado no válido").into_response();
+) -> Result<Response, AppError> {
+    if payload.status != "cancelled" {
+        return Err(AppError::Validation("Estado no válido"));
     }
-
-    let result = sqlx::query!(
-        "UPDATE appointments SET status = ? WHERE id = ?",
-        payload.status,
-        id
+    let result = sqlx::query(
+        "UPDATE appointments SET status = 'cancelled' WHERE id = ? AND status = 'pending'",
     )
+    .bind(&id)
     .execute(&pool)
-    .await;
-
-    match result {
-        Ok(_) => (StatusCode::OK, [("HX-Trigger", "appointmentUpdated")]).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response(),
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(NOT_PENDING);
     }
+    Ok(done("appointmentChanged"))
 }
+
 /// Endpoint POST /api/appointments/:id/complete
-/// Marca la cita como completada y crea una consulta médica.
+/// Marca la cita como completada y crea la consulta, todo o nada.
 pub async fn complete_appointment(
     Path(id): Path<String>,
     State(pool): State<SqlitePool>,
     Extension(user): Extension<User>,
-) -> Response {
+) -> Result<Response, AppError> {
     if let Err(denied) = require_role(&user, &["admin", "vet"]) {
-        return denied.into_response();
+        return Ok(denied.into_response());
     }
 
-    // 1. Obtener datos de la cita
-    let appt = sqlx::query!(
-        "SELECT patient_id, reason, status FROM appointments WHERE id = ?",
-        id
+    let mut tx = pool.begin().await?;
+    let result = sqlx::query(
+        "UPDATE appointments SET status = 'completed' WHERE id = ? AND status = 'pending'",
     )
-    .fetch_one(&pool)
-    .await;
-
-    let appt = match appt {
-        Ok(a) => a,
-        Err(_) => return (StatusCode::NOT_FOUND, "Cita no encontrada").into_response(),
-    };
-
-    // Evita crear consultas duplicadas al completar dos veces.
-    if appt.status != "pending" {
-        return (StatusCode::CONFLICT, "La cita ya no está pendiente").into_response();
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(NOT_PENDING);
     }
-
-    // 2. Obtener la organización
-    let org_row = sqlx::query!("SELECT id FROM organizations LIMIT 1")
-        .fetch_one(&pool)
-        .await;
-    let org_id = org_row.map(|r| r.id).unwrap_or_default();
-
-    // 3. Crear la consulta médica
-    let consult_result = crate::consultations::repository::create_consultation(
-        &pool,
-        &org_id,
-        &appt.patient_id,
-        &user.id,
-        &appt.reason,
-        None,
-        None,
-        None,
+    sqlx::query(
+        "INSERT INTO consultations (id, organization_id, patient_id, veterinarian_id, reason)
+         SELECT ?, organization_id, patient_id, ?, reason FROM appointments WHERE id = ?",
     )
-    .await;
+    .bind(Uuid::new_v4().to_string())
+    .bind(&user.id)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
 
-    if consult_result.is_err() {
-        return (StatusCode::INTERNAL_SERVER_ERROR, "Error al crear consulta").into_response();
-    }
-
-    // 4. Marcar la cita como completada
-    let _ = sqlx::query!(
-        "UPDATE appointments SET status = 'completed' WHERE id = ?",
-        id
-    )
-    .execute(&pool)
-    .await;
-
-    (StatusCode::OK, [("HX-Trigger", "appointmentCompleted")]).into_response()
+    Ok(done("appointmentChanged"))
 }

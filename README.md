@@ -6,11 +6,11 @@
   <a href="https://github.com/DanielQuintanillaPaniagua/ATLAS/actions/workflows/ci.yml">
     <img src="https://github.com/DanielQuintanillaPaniagua/ATLAS/actions/workflows/ci.yml/badge.svg"/>
   </a>
-  <img src="https://img.shields.io/badge/Language-Rust%201.85%2B-000000?style=for-the-badge&logo=rust&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Language-Rust%201.88%2B-000000?style=for-the-badge&logo=rust&logoColor=white"/>
   <img src="https://img.shields.io/badge/Web-Axum%20%2B%20HTMX-14506b?style=for-the-badge"/>
   <img src="https://img.shields.io/badge/DB-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white"/>
   <img src="https://img.shields.io/badge/License-Apache%202.0-blue?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Version-v0.1.0%20en%20desarrollo-7fd4f0?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Version-v0.2.0-7fd4f0?style=for-the-badge"/>
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   Pacientes, citas, consultas, inventario y facturación de una clínica veterinaria en un solo backend ligero.
 </p>
 
-> ⚠️ **Proyecto en desarrollo. No lo uses todavía con datos reales ni lo expongas a una red.** Todavía falta endurecer la seguridad. Ver [Limitaciones](#-limitaciones).
+> ⚠️ **Proyecto de aprendizaje.** Úsalo en un solo equipo y revisa las [Limitaciones](#-limitaciones) antes de guardar datos reales.
 
 ---
 
@@ -60,7 +60,9 @@ Atlas sostiene el mundo. ATLAS quiere sostener el día a día de una clínica ve
 ✓ Plantillas Askama compiladas + HTMX
 ✓ Contraseñas con Argon2
 ✓ Exportación a PDF (printpdf)
-✓ Límite de peticiones por minuto
+✓ Límite de peticiones por IP
+✓ Archivado en vez de borrado, con auditoría
+✓ Búsqueda y paginación
 ✓ Configuración en config.toml
 ✓ CI en Windows y Linux (GitHub Actions)
 ✓ Apache 2.0
@@ -70,7 +72,7 @@ Atlas sostiene el mundo. ATLAS quiere sostener el día a día de una clínica ve
 
 ## 🚀 Instalación
 
-Necesitas Rust 1.85 o superior. SQLx revisa las consultas al compilar; los datos para hacerlo sin base de datos están en `.sqlx/`, así que basta con `cargo run`.
+Necesitas Rust 1.88 o superior. SQLx revisa las consultas al compilar; los datos para hacerlo sin base de datos están en `.sqlx/`, así que basta con `cargo run`.
 
 ```bash
 git clone https://github.com/DanielQuintanillaPaniagua/ATLAS.git
@@ -87,7 +89,7 @@ Abre <http://127.0.0.1:8080>.
 |---|---|
 | `admin` | `superpassword123` |
 
-> ⚠️ Esta contraseña es pública. Cámbiala en **Configuración** apenas entres.
+> El sistema te obliga a cambiarla en el primer ingreso.
 
 ---
 
@@ -111,7 +113,7 @@ path = "atlas.db"
 api_key = "cambia_esta_clave"
 ```
 
-`config.toml` está en `.gitignore`. Cambia siempre `api_key`.
+`config.toml` está en `.gitignore`. El bot no funciona mientras `api_key` sea la de ejemplo.
 
 ---
 
@@ -162,22 +164,11 @@ Desde Docker, ATLAS se alcanza en `http://host.docker.internal:8080` (Docker Des
 
 ## 🧭 Limitaciones
 
-- **Roles incompletos.** Solo finanzas y usuarios comprueban el rol.
-- **Sin protección CSRF completa.** La cookie usa `SameSite=Lax`, pero no hay token CSRF.
-- **Límite de peticiones débil.** Confía en el header `x-forwarded-for`, que el cliente puede falsificar.
-- **Una sola clínica.** Las consultas no filtran por organización.
-- **HTMX se carga desde unpkg.** La interfaz necesita Internet para funcionar por completo.
 - **Sin HTTPS.** Úsalo solo en el mismo equipo.
-
----
-
-## 📊 Rendimiento
-
-| Métrica | Valor |
-|---|---|
-| RAM en reposo | ~1.7 MB |
-| Binario (release, Windows) | ~7.8 MB |
-| Arranque | < 1 segundo |
+- **Sin token CSRF.** La cookie usa `SameSite=Lax`.
+- **Una sola clínica.** Las consultas no filtran por organización.
+- **Auditoría sin pantalla.** Se guarda en la tabla `audit_log`.
+- **Sin respaldo automático.** Copia `atlas.db` periódicamente.
 
 ---
 

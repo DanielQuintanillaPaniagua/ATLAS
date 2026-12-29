@@ -4,6 +4,8 @@ use std::path::Path;
 use serde::Deserialize;
 
 pub const CONFIG_FILE: &str = "config.toml";
+/// Clave de ejemplo: es pública, así que nunca se acepta.
+pub const DEFAULT_API_KEY: &str = "cambia_esta_clave";
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -122,7 +124,7 @@ pub struct IntegrationsSection {
 impl Default for IntegrationsSection {
     fn default() -> Self {
         Self {
-            api_key: "cambia_esta_clave".to_string(),
+            api_key: DEFAULT_API_KEY.to_string(),
         }
     }
 }

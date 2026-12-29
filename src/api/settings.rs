@@ -43,6 +43,15 @@ pub async fn change_password(
         return (StatusCode::UNAUTHORIZED, "Contraseña actual incorrecta").into_response();
     }
 
+    let new_password = payload.new_password.as_str();
+    if new_password.chars().count() < 8 || new_password == "superpassword123" {
+        return (
+            StatusCode::BAD_REQUEST,
+            "Usa al menos 8 caracteres y una contraseña distinta a la inicial",
+        )
+            .into_response();
+    }
+
     let salt = SaltString::generate(&mut OsRng);
     let argon2 = Argon2::default();
     let password_hash = match argon2.hash_password(payload.new_password.as_bytes(), &salt) {
@@ -53,7 +62,7 @@ pub async fn change_password(
     };
 
     let result = sqlx::query!(
-        "UPDATE users SET password_hash = ? WHERE id = ?",
+        "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
         password_hash,
         user.id
     )
@@ -61,7 +70,19 @@ pub async fn change_password(
     .await;
 
     match result {
-        Ok(_) => (StatusCode::OK, "Contraseña actualizada correctamente").into_response(),
+        Ok(_) => {
+            // Cierra las demás sesiones abiertas con la contraseña anterior.
+            let token = jar.get("session_token").map(|c| c.value().to_string());
+            let closed = sqlx::query("DELETE FROM sessions WHERE user_id = ? AND token != ?")
+                .bind(&user.id)
+                .bind(token)
+                .execute(&pool)
+                .await;
+            if let Err(e) = closed {
+                eprintln!("No se pudieron cerrar las otras sesiones: {e}");
+            }
+            (StatusCode::OK, [("HX-Redirect", "/dashboard")]).into_response()
+        }
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("Error: {}", e)).into_response(),
     }
 }

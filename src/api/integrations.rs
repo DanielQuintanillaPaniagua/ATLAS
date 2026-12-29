@@ -1,3 +1,5 @@
+use crate::config::DEFAULT_API_KEY;
+use axum::extract::Extension;
 use axum::{
     extract::{Form, State},
     http::{HeaderMap, StatusCode},
@@ -9,6 +11,17 @@ use uuid::Uuid;
 
 use crate::api::error::AppError;
 use crate::api::validation::{date_time, required};
+
+/// Clave que debe enviar el bot en el header `x-api-key`.
+#[derive(Clone)]
+pub struct ApiKey(pub String);
+
+impl ApiKey {
+    fn accepts(&self, headers: &HeaderMap) -> bool {
+        let given = headers.get("x-api-key").and_then(|v| v.to_str().ok());
+        !self.0.is_empty() && self.0 != DEFAULT_API_KEY && given == Some(self.0.as_str())
+    }
+}
 
 #[derive(Deserialize)]
 pub struct NewAppointmentFromBot {
@@ -24,21 +37,11 @@ pub struct NewAppointmentFromBot {
 /// Recibe datos desde n8n (Telegram + IA) y crea la cita.
 pub async fn create_appointment_from_bot(
     State(pool): State<SqlitePool>,
+    Extension(key): Extension<ApiKey>,
     headers: HeaderMap,
     Form(payload): Form<NewAppointmentFromBot>,
 ) -> Response {
-    // 1. Verificar API Key desde la configuración
-    let cfg = match crate::config::load() {
-        Ok(c) => c,
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Error de config").into_response(),
-    };
-
-    let api_key = headers
-        .get("x-api-key")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-
-    if api_key != cfg.integrations.api_key {
+    if !key.accepts(&headers) {
         return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
     }
 
@@ -152,19 +155,11 @@ pub struct AvailabilityQuery {
 /// Devuelve si hay disponibilidad a esa hora.
 pub async fn check_availability(
     State(pool): State<SqlitePool>,
+    Extension(key): Extension<ApiKey>,
     headers: HeaderMap,
     Query(query): Query<AvailabilityQuery>,
 ) -> Response {
-    // Verificar API Key (opcional, pero recomendado)
-    let api_key = headers
-        .get("x-api-key")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let cfg = match crate::config::load() {
-        Ok(c) => c,
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Error de config").into_response(),
-    };
-    if api_key != cfg.integrations.api_key {
+    if !key.accepts(&headers) {
         return (StatusCode::UNAUTHORIZED, "API Key inválida").into_response();
     }
 

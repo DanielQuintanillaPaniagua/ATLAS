@@ -7,7 +7,7 @@
     <title>ATLAS - {% block title %}Dashboard{% endblock %}</title>
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/patients.css">
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="/js/htmx.min.js"></script>
 </head>
 
 <body>
@@ -24,7 +24,6 @@
         </nav>
 
         <div class="user-profile">
-            <img src="https://ui-avatars.com/api/?name=Admin&background=3182ce&color=fff" alt="User">
             <div class="user-info" hx-get="/api/me" hx-trigger="load" hx-swap="innerHTML">
                 <p>Cargando...</p>
                 <span>...</span>
@@ -35,7 +34,6 @@
 
     <main class="main-content">
         <header class="topbar">
-            <input type="text" class="search-bar" placeholder="Buscar...">
         </header>
         <div class="dashboard-content">
             {% block content %}{% endblock %}

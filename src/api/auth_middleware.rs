@@ -32,6 +32,14 @@ pub async fn require_auth(
 
     match user {
         Ok(Some(u)) => {
+            let allowed = [
+                "/settings",
+                "/api/settings/password",
+                "/api/settings/clinic",
+            ];
+            if u.must_change_password && !allowed.contains(&req.uri().path()) {
+                return (StatusCode::FOUND, [("Location", "/settings")]).into_response();
+            }
             req.extensions_mut().insert(u);
             next.run(req).await
         }

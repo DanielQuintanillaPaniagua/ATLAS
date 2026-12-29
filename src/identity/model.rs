@@ -11,6 +11,7 @@ pub struct User {
     pub phone: Option<String>,
     pub status: String,
     pub role: String,
+    pub must_change_password: bool,
     pub email_verified_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,

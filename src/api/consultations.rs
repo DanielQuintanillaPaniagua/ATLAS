@@ -122,6 +122,18 @@ pub async fn create_consultation(
     )
     .await;
 
+    // El peso medido en la consulta pasa a ser el peso actual del paciente.
+    if result.is_ok()
+        && let Some(weight) = weight_val.filter(|w| w.is_finite() && *w > 0.0)
+        && let Err(e) = sqlx::query("UPDATE patients SET weight = ? WHERE id = ?")
+            .bind(weight)
+            .bind(&payload.patient_id)
+            .execute(&pool)
+            .await
+    {
+        eprintln!("No se pudo actualizar el peso: {e}");
+    }
+
     match result {
         Ok(_) => (StatusCode::OK, [("HX-Trigger", "consultationCreated")]).into_response(),
         Err(e) => {

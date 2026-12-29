@@ -1,4 +1,4 @@
-use atlas::{build_router, infrastructure::database::init_db, seed};
+use atlas::{build_router_with_key, infrastructure::database::init_db, seed};
 use axum::{
     Router,
     body::Body,
@@ -11,7 +11,10 @@ async fn test_app() -> (Router, SqlitePool) {
     let path = std::env::temp_dir().join(format!("atlas-test-{}.db", uuid::Uuid::new_v4()));
     let pool = init_db(path.to_str().unwrap()).await.unwrap();
     seed(&pool).await.unwrap();
-    (build_router(pool.clone()), pool)
+    (
+        build_router_with_key(pool.clone(), "clave-de-prueba".into()),
+        pool,
+    )
 }
 
 async fn post(app: &Router, uri: &str, header: (&str, &str), body: &str) -> StatusCode {
@@ -42,8 +45,7 @@ async fn count(pool: &SqlitePool, sql: &str) -> i64 {
 async fn bot_does_not_mix_pets_with_the_same_name() {
     let (app, pool) = test_app().await;
     // Clave por defecto: las pruebas se ejecutan sin config.toml.
-    let cfg = atlas::config::load().unwrap();
-    let key = ("x-api-key", cfg.integrations.api_key.as_str());
+    let key = ("x-api-key", "clave-de-prueba");
     for chat in ["1", "2", "1"] {
         let body = format!(
             "telegram_chat_id={chat}&client_name=Ana&patient_name=Firulais&species=perro&reason=control&scheduled_start=2026-12-28T10:00"

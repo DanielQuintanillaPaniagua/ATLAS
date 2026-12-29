@@ -71,6 +71,14 @@ pub async fn create_user(
             .into_response();
     }
 
+    if payload.password.chars().count() < 8 {
+        return (
+            StatusCode::BAD_REQUEST,
+            "La contraseña necesita al menos 8 caracteres",
+        )
+            .into_response();
+    }
+
     // 1. Hash de contraseña
     let salt = SaltString::generate(&mut OsRng);
     let argon2 = Argon2::default();

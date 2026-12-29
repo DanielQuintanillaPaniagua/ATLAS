@@ -13,7 +13,7 @@
 <div class="split-layout">
     <div class="split-left">
         <h2 class="form-title">Nuevo Dueño</h2>
-        <form hx-post="/api/clients" hx-on::after-request="if (event.detail.successful) this.reset()">
+        <form hx-post="/api/clients" hx-swap="none" hx-on::after-request="if (event.detail.successful) this.reset()">
             <div class="form-group">
                 <label>Nombre Completo</label>
                 <input type="text" name="full_name" required>
@@ -31,7 +31,9 @@
     </div>
     <div class="split-right">
         <button hx-get="/api/clients/archived" hx-target="#modal-content">Ver archivados</button>
-        <div id="client-list" hx-get="/api/clients" hx-trigger="load, clientCreated from:body, recordChanged from:body">
+        <input type="search" id="q" name="q" class="search-bar" placeholder="Buscar dueño"
+            hx-get="/api/clients" hx-target="#client-list" hx-trigger="input changed delay:300ms">
+        <div id="client-list" hx-include="#q" hx-get="/api/clients" hx-trigger="load, clientCreated from:body, recordChanged from:body">
             <p>Cargando dueños...</p>
         </div>
     </div>

@@ -268,3 +268,8 @@ table button:hover {
     background: #3182ce;
     border-radius: 4px 4px 0 0;
 }
+
+/* Gráficos y resumen ocupan todo el ancho, debajo de las tarjetas */
+.stats-grid > :not(.stat-card) {
+    grid-column: 1 / -1;
+}

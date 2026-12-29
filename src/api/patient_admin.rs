@@ -1,7 +1,7 @@
 //! Listar, editar, archivar y restaurar pacientes, con auditoría.
 
 use axum::{
-    extract::{Extension, Form, Path, State},
+    extract::{Extension, Form, Path, Query, State},
     http::StatusCode,
     response::{Html, IntoResponse, Response},
 };
@@ -11,6 +11,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use crate::api::auth_middleware::require_role;
 use crate::api::error::AppError;
 use crate::api::html::escape;
+use crate::api::listing::{ListParams, paginate};
 use crate::api::validation::required;
 use crate::identity::model::User;
 
@@ -48,24 +49,31 @@ fn changed() -> Response {
 pub async fn list(
     State(pool): State<SqlitePool>,
     Extension(user): Extension<User>,
+    Query(params): Query<ListParams>,
 ) -> Result<Html<String>, AppError> {
-    let patients: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+    let mut patients: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
         "SELECT p.id, p.name, p.species_id, c.full_name
          FROM patients p
          LEFT JOIN patient_owners po ON p.id = po.patient_id
          LEFT JOIN clients c ON po.client_id = c.id
          WHERE p.archived_at IS NULL
+           AND (instr(lower(p.name), lower(?1)) > 0
+                OR instr(lower(IFNULL(c.full_name, '')), lower(?1)) > 0 OR ?1 = '')
          ORDER BY p.created_at DESC
-         LIMIT 10",
+         LIMIT ?2 OFFSET ?3",
     )
+    .bind(params.q.trim())
+    .bind(params.limit())
+    .bind(params.offset())
     .fetch_all(&pool)
     .await?;
 
+    let pager = paginate(&mut patients, &params, "/api/patients", "patient-list");
     let mut html = String::from(
         "<table class='patient-table'><thead><tr><th>Nombre</th><th>Especie</th><th>Dueño</th><th>Acciones</th></tr></thead><tbody>",
     );
     if patients.is_empty() {
-        html.push_str("<tr><td colspan='4'>No hay pacientes registrados.</td></tr>");
+        html.push_str("<tr><td colspan='4'>No se encontraron pacientes.</td></tr>");
     }
     for (id, name, species_id, owner) in patients {
         let species = if species_id == "sp_dog" {
@@ -92,6 +100,7 @@ pub async fn list(
         ));
     }
     html.push_str("</tbody></table>");
+    html.push_str(&pager);
     Ok(Html(html))
 }
 

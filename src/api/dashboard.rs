@@ -1,8 +1,15 @@
 use axum::{extract::State, response::Html};
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::require_role;
+use crate::identity::model::User;
+use axum::Extension;
+
 /// Endpoint GET /api/dashboard/stats
-pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
+pub async fn get_stats(
+    State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
+) -> Html<String> {
     // 1. Contar pacientes reales
     let total_patients: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM patients WHERE archived_at IS NULL")
@@ -85,6 +92,16 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
         .await
         .unwrap_or(0);
 
+    // El dinero solo lo ven admin y vet.
+    let can_see_money = require_role(&user, &["admin", "vet"]).is_ok();
+    let money = |value: f64| {
+        if can_see_money {
+            format!("${value:.2}")
+        } else {
+            "-".to_string()
+        }
+    };
+
     // 6. Generar el HTML con las tarjetas y los gráficos
     let html = format!(
         r#"
@@ -114,7 +131,7 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
                 <h3>Facturado este mes</h3>
                 <span style="font-size: 1.5rem;">💰</span>
             </div>
-            <div class="number">${:.2}</div>
+            <div class="number">{}</div>
         </div>
 
                 <!-- GRÁFICOS -->
@@ -149,19 +166,19 @@ pub async fn get_stats(State(pool): State<SqlitePool>) -> Html<String> {
             <div style="flex: 1; background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                 <h3 style="margin-bottom: 1rem; color: #1a233a;">Resumen financiero</h3>
                 <p style="color: #718096; font-size: 0.9rem;">Total cobrado:</p>
-                <p style="font-size: 1.8rem; font-weight: bold; color: #38a169;">${:.2}</p>
+                <p style="font-size: 1.8rem; font-weight: bold; color: #38a169;">{}</p>
             </div>
         </div>
         "#,
         total_patients,
         appointments_today,
         total_products,
-        month_income,
+        money(month_income),
         chart,
         perros,
         gatos,
         total_consultas,
-        total_income
+        money(total_income)
     );
 
     Html(html)

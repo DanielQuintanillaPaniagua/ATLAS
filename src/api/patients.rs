@@ -7,7 +7,10 @@ use axum::{
 use serde::Deserialize;
 use sqlx::SqlitePool;
 
+use crate::api::auth_middleware::require_role;
+use crate::identity::model::User;
 use crate::patients::repository;
+use axum::extract::Extension;
 use axum::http::header;
 use printpdf::*;
 #[derive(Deserialize)]
@@ -174,7 +177,12 @@ pub async fn link_owner(
 pub async fn export_patient_pdf(
     Path(id): Path<String>,
     State(pool): State<SqlitePool>,
+    Extension(user): Extension<User>,
 ) -> Response {
+    // La ficha incluye el historial clínico.
+    if let Err(denied) = require_role(&user, &["admin", "vet"]) {
+        return denied.into_response();
+    }
     let patient_id = id;
 
     // Buscar datos del paciente
